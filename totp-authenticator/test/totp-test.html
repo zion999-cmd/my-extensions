@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>TOTP 核心自测 · RFC 6238 / RFC 4226</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+        color: #111827;
+        background: #f9fafb;
+      }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      p.lead { color: #6b7280; margin: 0 0 18px; font-size: 13px; }
+      #summary { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+      table { border-collapse: collapse; width: 100%; background: #fff; border-radius: 8px; overflow: hidden; }
+      th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #eef0f3; font-size: 12.5px; }
+      th { background: #f3f4f6; font-weight: 600; }
+      td.res { font-weight: 700; }
+      .pass { color: #059669; }
+      .fail { color: #dc2626; }
+      code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+      .group { margin: 22px 0 6px; font-weight: 600; font-size: 13px; color: #374151; }
+    </style>
+  </head>
+  <body>
+    <h1>TOTP 核心自测</h1>
+    <p class="lead">对照 RFC 6238（TOTP）与 RFC 4226（HOTP）官方测试向量，直接调用扩展里的 totp.js。</p>
+    <div id="summary">运行中…</div>
+    <div id="out"></div>
+
+    <script src="../totp.js"></script>
+    <script src="totp-test.js"></script>
+  </body>
+</html>

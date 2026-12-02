@@ -1,65 +1,141 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <title>2FA TOTP 生成器</title>
-  <link rel="stylesheet" href="popup.css">
-</head>
-<body>
-  <div class="container">
-    <h1>2FA TOTP 生成器</h1>
-
-    <div class="field">
-      <label for="secret">密钥 (Base32)</label>
-      <input type="text" id="secret" placeholder="JBSWY3DPEHPK3PXP" autocomplete="off" spellcheck="false">
-      <div class="hint">支持 otpauth:// 整段粘贴,自动解析</div>
-    </div>
-
-    <div class="row">
-      <div class="field small">
-        <label for="digits">位数</label>
-        <select id="digits">
-          <option value="6" selected>6</option>
-          <option value="8">8</option>
-        </select>
-      </div>
-      <div class="field small">
-        <label for="period">周期(秒)</label>
-        <select id="period">
-          <option value="30" selected>30</option>
-          <option value="60">60</option>
-        </select>
-      </div>
-      <div class="field small">
-        <label for="algo">算法</label>
-        <select id="algo">
-          <option value="SHA-1" selected>SHA-1</option>
-          <option value="SHA-256">SHA-256</option>
-          <option value="SHA-512">SHA-512</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="code-area">
-      <div id="code" class="code">------</div>
-      <div class="meta">
-        <span id="meta-info">点击"生成"</span>
-        <div class="progress">
-          <div id="progress-bar"></div>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+            <rect x="4.5" y="10.5" width="15" height="10" rx="2.6" />
+            <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
+          </svg>
+        </span>
+        <div class="titles">
+          <h1>验证码</h1>
+          <p id="subtitle">本地存储 · 不上传</p>
         </div>
       </div>
-    </div>
+      <button id="addBtn" class="add" title="添加账号" aria-label="添加账号">＋</button>
+    </header>
 
-    <div class="actions">
-      <button id="btn-generate" class="btn primary">生成</button>
-      <button id="btn-copy" class="btn" disabled>拷贝</button>
-      <button id="btn-save" class="btn" disabled>保存</button>
-    </div>
+    <!-- ───────────────────────────── 列表视图 ───────────────────────────── -->
+    <section id="listView">
+      <div id="empty" class="empty" hidden>
+        <p class="empty-title">还没有账号</p>
+        <p class="empty-hint">手动添加，或粘贴 otpauth 链接 / 二维码截图导入。</p>
+        <div class="empty-actions">
+          <button id="emptyAdd" class="btn primary" type="button">添加账号</button>
+          <button id="emptyQr" class="btn" type="button">扫码导入</button>
+        </div>
+      </div>
+      <ul id="list" class="list"></ul>
+    </section>
 
-    <div id="status" class="status"></div>
-  </div>
+    <!-- ───────────────────────────── 编辑视图 ───────────────────────────── -->
+    <section id="editView" class="edit" hidden>
+      <div class="edit-head">
+        <button id="backBtn" class="ghost" type="button">←</button>
+        <span id="editTitle">添加账号</span>
+        <button id="qrBtn" class="ghost" type="button" title="从二维码图片导入">扫码</button>
+        <input id="qrFile" type="file" accept="image/*" hidden />
+      </div>
 
-  <script src="totp.js"></script>
-  <script src="popup.js"></script>
-</body>
+      <div class="field">
+        <label for="uriInput">otpauth 链接 <span class="tip">粘贴后自动填充</span></label>
+        <textarea id="uriInput" rows="2" placeholder="otpauth://totp/GitHub:me?secret=JBSW…" spellcheck="false"></textarea>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="issuerInput">名称</label>
+          <input id="issuerInput" type="text" placeholder="GitHub" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="labelInput">账号</label>
+          <input id="labelInput" type="text" placeholder="me@example.com" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="secretInput">
+          密钥（Base32）
+          <button id="revealBtn" class="link" type="button">显示</button>
+        </label>
+        <input id="secretInput" type="password" placeholder="JBSWY3DPEHPK3PXP" spellcheck="false" autocomplete="off" />
+        <div class="hint" id="secretHint"></div>
+      </div>
+
+      <details id="advanced" class="advanced">
+        <summary>高级参数</summary>
+        <div class="row">
+          <div class="field">
+            <label for="typeInput">类型</label>
+            <select id="typeInput">
+              <option value="totp" selected>TOTP</option>
+              <option value="hotp">HOTP</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="digitsInput">位数</label>
+            <select id="digitsInput">
+              <option value="6" selected>6</option>
+              <option value="7">7</option>
+              <option value="8">8</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="periodInput">周期(秒)</label>
+            <select id="periodInput">
+              <option value="30" selected>30</option>
+              <option value="60">60</option>
+              <option value="15">15</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="algoInput">算法</label>
+            <select id="algoInput">
+              <option value="SHA-1" selected>SHA-1</option>
+              <option value="SHA-256">SHA-256</option>
+              <option value="SHA-512">SHA-512</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" id="counterField" hidden>
+          <label for="counterInput">计数器（HOTP）</label>
+          <input id="counterInput" type="number" min="0" step="1" value="0" />
+        </div>
+      </details>
+
+      <div id="qrzone" class="qrzone">
+        <span>拖入二维码截图，或按 ⌘/Ctrl + V 粘贴</span>
+        <button id="qrPickBtn" class="btn small" type="button">选择图片</button>
+      </div>
+
+      <div class="edit-actions">
+        <button id="delBtn" class="btn danger" type="button" hidden>删除</button>
+        <button id="saveBtn" class="btn primary" type="button">保存</button>
+      </div>
+      <div id="editStatus" class="status"></div>
+    </section>
+
+    <footer class="foot">
+      <button id="exportBtn" class="ghost" type="button">导出</button>
+      <button id="importBtn" class="ghost" type="button">导入</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden />
+      <label class="mode" title="仅内存保存，浏览器退出即清空">
+        <input id="sessionToggle" type="checkbox" />
+        <span>仅本次会话</span>
+      </label>
+    </footer>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <script src="totp.js"></script>
+    <script src="vault.js"></script>
+    <script src="qr-import.js"></script>
+    <script src="popup.js"></script>
+  </body>
 </html>
