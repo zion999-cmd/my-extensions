@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="7" height="7" rx="1.2" />
+            <rect x="14" y="3" width="7" height="7" rx="1.2" />
+            <rect x="3" y="14" width="7" height="7" rx="1.2" />
+            <circle cx="17.5" cy="17.5" r="1.4" fill="currentColor" stroke="none" />
+            <path d="M17.5 11.5v2.5M11.5 17.5h2.5" />
+          </svg>
+        </span>
+        <div class="titles">
+          <h1>二维码识别</h1>
+          <p id="sub">扫描当前页面上的二维码</p>
+        </div>
+      </div>
+      <button id="permBtn" class="perm" title="允许读取跨域图片">跨域图片</button>
+    </header>
+
+    <div class="actions">
+      <button id="scanBtn" class="primary">扫描本页</button>
+      <button id="deepBtn">深度扫描</button>
+      <button id="regionBtn">框选区域</button>
+    </div>
+
+    <div id="status" class="status" role="status">准备就绪</div>
+
+    <ul id="list" class="list"></ul>
+
+    <footer class="foot">
+      <span id="hint">扫描页面中的图片与画布；跨域图片需授权。</span>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>二维码识别 · 自测页面</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 32px 24px 80px;
+        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+        color: #111827;
+        background: #f9fafb;
+      }
+      h1 { font-size: 20px; margin: 0 0 6px; }
+      p.lead { color: #6b7280; margin: 0 0 24px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+      .card {
+        background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px;
+      }
+      .card h2 { font-size: 13px; margin: 0 0 10px; color: #111827; }
+      .card .hint { font-size: 12px; color: #6b7280; margin: 8px 0 0; }
+      .shot { display: flex; align-items: center; justify-content: center; height: 180px; overflow: hidden; }
+      .shot img { width: 100%; }
+      .bg {
+        height: 180px; border-radius: 8px;
+        background: #f3f4f6 center/contain no-repeat;
+      }
+      canvas { max-width: 100%; }
+      iframe { width: 100%; height: 200px; border: 1px dashed #d1d5db; border-radius: 8px; }
+      .tall { height: 1200px; display: grid; place-items: center; color: #9ca3af; }
+    </style>
+  </head>
+  <body>
+    <h1>二维码识别 · 自测页面</h1>
+    <p class="lead">
+      「扫描本页」应识别出 1–6 号（其中 1 号与 6 号内容相同，会合并为 ×2）；<br />
+      「深度扫描」会额外识别背景图（7）与 iframe（9）；8 号跨域图需先点右上角「跨域图片」授权。
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. 普通图片（同源）</h2>
+        <img src="assets/qr-url.png" width="200" alt="qr" />
+        <p class="hint">预期：https://example.com/qr-demo</p>
+      </div>
+
+      <div class="card">
+        <h2>2. 中文内容</h2>
+        <img src="assets/qr-text.png" width="200" alt="qr" />
+        <p class="hint">预期：你好，这是一段中文二维码内容 🎉</p>
+      </div>
+
+      <div class="card">
+        <h2>3. 很小的码（90px）</h2>
+        <img src="assets/qr-small.png" width="90" alt="qr" />
+        <p class="hint">预期：https://example.com/small</p>
+      </div>
+
+      <div class="card">
+        <h2>4. 反色码（白底黑码之外）</h2>
+        <img src="assets/qr-inverted.png" width="180" alt="qr" />
+        <p class="hint">预期：INVERTED-OK</p>
+      </div>
+
+      <div class="card">
+        <h2>5. 大图里的小码（2560×1440）</h2>
+        <div class="shot"><img src="assets/qr-in-big-shot.png" alt="huge shot" /></div>
+        <p class="hint">预期：https://example.com/from-huge-image（原图尺寸识别）</p>
+      </div>
+
+      <div class="card">
+        <h2>6. 画布 Canvas 里的码</h2>
+        <canvas id="cv" width="200" height="200"></canvas>
+        <p class="hint">预期：https://example.com/qr-demo（与第 1 张同内容会合并为 ×2）</p>
+      </div>
+
+      <div class="card">
+        <h2>7. 背景图里的码</h2>
+        <div class="bg" style="background-image: url('assets/qr-wifi.png')"></div>
+        <p class="hint">预期：WIFI:S:MyHome;T:WPA;P:pass1234;;（需要「深度扫描」）</p>
+      </div>
+
+      <div class="card">
+        <h2>8. 跨域图片（CDN）</h2>
+        <img
+          src="https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=CROSS-ORIGIN-TEST"
+          width="200"
+          alt="cross origin qr"
+        />
+        <p class="hint">需要点右上角「跨域图片」授权；预期：CROSS-ORIGIN-TEST</p>
+      </div>
+
+      <div class="card">
+        <h2>9. iframe 里的码</h2>
+        <iframe src="iframe.html"></iframe>
+        <p class="hint">需要「深度扫描」；预期：https://example.com/inside-iframe</p>
+      </div>
+    </div>
+
+    <div class="tall">↓ 往下滚动一点，「框选区域」随便框一个码试试</div>
+
+    <script>
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.getElementById("cv");
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      };
+      img.src = "assets/qr-url.png";
+    </script>
+  </body>
+</html>

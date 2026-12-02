@@ -1,0 +1,54 @@
+# my-extensions
+
+我写过的 Chrome 扩展集合。**一个仓库，多个扩展**，每个扩展一个独立目录、可单独加载运行，
+互不依赖（各自的 `manifest.json` 就在子目录根部）。
+
+## 扩展列表
+
+| 扩展 | 目录 | 功能 | 权限 |
+| --- | --- | --- | --- |
+| 页面二维码识别 | [`page-qr-scanner/`](page-qr-scanner/) | 扫描网页上的二维码：页面图片 / 画布 / 跨域 CDN 图 / 深度扫描 iframe 与背景图 / 页面内框选区域识别 | `activeTab`、`scripting`（跨域解码需可选授权 `<all_urls>`） |
+
+> 新扩展请追加到上表，并在目录内自带一份 `README.md`（安装、用法、权限、限制）。
+
+## 安装（开发者模式）
+
+任选一个子目录加载即可：
+
+1. 打开 `chrome://extensions/`（Edge 为 `edge://extensions/`）
+2. 右上角开启「开发者模式」
+3. 点「加载已解压的扩展程序」，选择对应的**子目录**（例如 `page-qr-scanner/`），
+   ⚠️ 不是仓库根目录 —— 根目录没有 `manifest.json`
+4. 建议固定到工具栏
+
+## 目录约定
+
+```
+<extension-name>/
+├── manifest.json      # MV3 清单，扩展名即目录名（kebab-case）
+├── README.md          # 安装 / 用法 / 权限 / 限制
+├── background.js      # service worker（如需要）
+├── popup.html|css|js  # 弹窗 UI（如需要）
+├── inject/            # 注入到页面的脚本（如需要）
+├── lib/               # 本地打包的第三方库，不引用远程代码
+├── icons/             # 16 / 32 / 48 / 128 png
+└── test/              # 自测页面与素材（可选，便于回归验证）
+```
+
+约定：
+
+- 第三方库一律**本地打包**，不使用远程脚本（MV3 硬性要求，也不利于隐私）。
+- 提交前 `node --check` 一遍所有 js，并保证 `manifest.json` 是合法 JSON。
+- 构建产物（`dist/`、`*.zip`）不入库，见 `.gitignore`。
+
+## 打包（用于分发 / 商店上传）
+
+```bash
+cd my-extensions
+mkdir -p dist
+zip -qr "dist/page-qr-scanner-$(date +%Y%m%d).zip" page-qr-scanner -x "*.DS_Store"
+```
+
+## 许可
+
+个人项目，未经许可请勿二次分发。
