@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>2FA TOTP 生成器</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <h1>2FA TOTP 生成器</h1>
+
+    <div class="field">
+      <label for="secret">密钥 (Base32)</label>
+      <input type="text" id="secret" placeholder="JBSWY3DPEHPK3PXP" autocomplete="off" spellcheck="false">
+      <div class="hint">支持 otpauth:// 整段粘贴,自动解析</div>
+    </div>
+
+    <div class="row">
+      <div class="field small">
+        <label for="digits">位数</label>
+        <select id="digits">
+          <option value="6" selected>6</option>
+          <option value="8">8</option>
+        </select>
+      </div>
+      <div class="field small">
+        <label for="period">周期(秒)</label>
+        <select id="period">
+          <option value="30" selected>30</option>
+          <option value="60">60</option>
+        </select>
+      </div>
+      <div class="field small">
+        <label for="algo">算法</label>
+        <select id="algo">
+          <option value="SHA-1" selected>SHA-1</option>
+          <option value="SHA-256">SHA-256</option>
+          <option value="SHA-512">SHA-512</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="code-area">
+      <div id="code" class="code">------</div>
+      <div class="meta">
+        <span id="meta-info">点击"生成"</span>
+        <div class="progress">
+          <div id="progress-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btn-generate" class="btn primary">生成</button>
+      <button id="btn-copy" class="btn" disabled>拷贝</button>
+      <button id="btn-save" class="btn" disabled>保存</button>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script src="totp.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

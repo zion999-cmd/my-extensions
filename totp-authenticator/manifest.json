@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "2FA TOTP 生成器",
+  "version": "1.0.0",
+  "description": "基于 TOTP/HOTP 的本地 2FA 验证码生成器,密钥不上传",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "2FA TOTP 生成器"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "downloads",
+    "clipboardWrite"
+  ]
+}
