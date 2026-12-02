@@ -66,3 +66,7 @@ popup.html|css|js 弹窗 UI：列表视图 + 编辑视图
 lib/jsQR.js       本地打包的 jsQR 1.4.0，仅在扫码时加载
 test/totp-test.html  RFC 测试向量回归页
 ```
+
+## 许可
+
+MIT —— 随便转发、修改、商用，保留版权声明即可。详见仓库根目录 [../LICENSE](../LICENSE)。
