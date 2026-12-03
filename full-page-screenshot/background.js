@@ -563,8 +563,6 @@ async function captureKernel(tabId, options = {}) {
 
     // 输出比例：先按 DPR，超高时按画布上限收缩
     const dpr = Math.max(1, probe.dpr || 1);
-    let outScale = Math.min(dpr, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (cssW * cssH)));
-    outScale = Math.max(outScale, 0.05);
 
     // 按设备像素上限分块
     const blockCssH = Math.max(1, Math.floor(CDP_BLOCK_LIMIT / dpr));
@@ -590,7 +588,21 @@ async function captureKernel(tabId, options = {}) {
       shots.push({ y: block.y, base64: shot.data });
     }
 
-    const width = Math.max(1, Math.round(cssW * outScale));
+    // 真正被画出来的宽度可能小于 cssContentSize（浏览器缩放 / 窗口与布局视口不一致时
+    // 右侧会多出白边），以第一块的位图宽度为准，必要时裁掉
+    let paintedCssW = cssW;
+    if (shots.length) {
+      const probeBitmap = await dataUrlToBitmap(`data:image/png;base64,${shots[0].base64}`);
+      if (probeBitmap.width) {
+        paintedCssW = Math.max(1, Math.min(cssW, Math.round(probeBitmap.width / dpr)));
+      }
+      probeBitmap.close?.();
+    }
+
+    let outScale = Math.min(dpr, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (paintedCssW * cssH)));
+    outScale = Math.max(outScale, 0.05);
+
+    const width = Math.max(1, Math.round(paintedCssW * outScale));
     const height = Math.max(1, Math.round(cssH * outScale));
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext("2d");
@@ -599,12 +611,14 @@ async function captureKernel(tabId, options = {}) {
 
     for (const shot of shots) {
       const bitmap = await dataUrlToBitmap(`data:image/png;base64,${shot.base64}`);
+      const k = outScale / dpr;
       const dy = Math.round(shot.y * outScale);
-      const dh = Math.round(bitmap.height * (outScale / dpr));
+      const dh = Math.round(bitmap.height * k);
       const visible = Math.min(dh, height - dy);
       if (visible > 0) {
-        const sourceH = Math.round(visible / (outScale / dpr));
-        ctx.drawImage(bitmap, 0, 0, bitmap.width, sourceH, 0, dy, width, visible);
+        const sourceH = Math.round(visible / k);
+        const sourceW = Math.min(bitmap.width, Math.round(paintedCssW * dpr));
+        ctx.drawImage(bitmap, 0, 0, sourceW, sourceH, 0, dy, width, visible);
       }
       bitmap.close?.();
     }
@@ -620,7 +634,7 @@ async function captureKernel(tabId, options = {}) {
       height,
       bytes: blob.size,
       frames: shots.length,
-      cssWidth: cssW,
+      cssWidth: paintedCssW,
       cssHeight: cssH,
       scrollMode: "kernel",
       title: tab.title || "",
