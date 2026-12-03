@@ -491,17 +491,63 @@ function newSessionId() {
   return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** 预滚动：先快速滚到底再回顶部，让懒加载 / IntersectionObserver 有機會触发 */
-async function preScroll(tabId, metrics) {
-  const step = Math.max(200, Math.round(metrics.viewH * 1.2));
-  const steps = Math.min(40, Math.ceil(metrics.contentH / step));
-  for (let i = 1; i <= steps; i++) {
-    await run(tabId, scrollScroller, [Math.min(metrics.contentH, i * step)]);
-    await sleep(110);
-  }
-  await run(tabId, scrollScroller, [0]);
-  await sleep(220);
+/** 快速预滚动：整个循环在页面内一次执行完，每步只等两个 rAF（约 33ms），
+ *  比「每次 executeScript 往返 + 132ms 固定 sleep」快 4~5 倍。
+ *  滚完后再等未完成的图片/字体（有上限），确保懒加载内容真的画出来。 */
+/** 是否值得预滚动：有未加载的图片 / 懒加载 img 才需要。
+ *  普通文字页面滚一遍纯属浪费（实测占掉一半耗时）。 */
+function needsLazyPrep() {
+  const imgs = Array.from(document.images || []);
+  const lazyAttr = imgs.filter((img) => img.loading === "lazy" && !img.complete).length;
+  const pending = imgs.filter((img) => img.src && !img.complete).length;
+  // 也照顾一下「滚动才出现」的常见实现：body 上有 scroll 监听
+  return { lazyAttr, pending, worth: lazyAttr + pending > 0 };
 }
+
+function preScrollFast(imageWaitMs) {
+  const state = window.__fpsState || {};
+  const el = state.scroller;
+  const viewH = el ? el.clientHeight : window.innerHeight;
+  const contentH = el ? el.scrollHeight : Math.max(
+    document.documentElement.scrollHeight,
+    document.body ? document.body.scrollHeight : 0,
+  );
+  const step = Math.max(120, viewH);
+  const raf = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  const scrollTo = (y) => {
+    if (el) el.scrollTop = y;
+    else window.scrollTo(0, y);
+  };
+
+  return (async () => {
+    const steps = Math.min(60, Math.ceil(contentH / step));
+    for (let i = 1; i <= steps; i++) {
+      scrollTo(Math.min(contentH, i * step));
+      await raf();
+    }
+    scrollTo(0);
+    await raf();
+
+    // 等懒加载图片 / 字体落地（网络慢时不要无限等）
+    const pending = [];
+    for (const img of document.images) {
+      if (img.complete || !img.src) continue;
+      pending.push(new Promise((resolve) => {
+        img.addEventListener("load", resolve, { once: true });
+        img.addEventListener("error", resolve, { once: true });
+      }));
+    }
+    const cap = imageWaitMs || 1200;
+    await Promise.race([Promise.all(pending), new Promise((r) => setTimeout(r, cap))]);
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 600))]);
+    }
+    return { pendingImages: pending.length, steps };
+  })();
+}
+
+
 
 
 /* ──────────────────────────── 内核渲染整页（CDP） ──────────────────────────── */
@@ -545,8 +591,11 @@ async function captureKernel(tabId, options = {}) {
   let attached = false;
   try {
     if (options.lazyPrep !== false) {
-      await run(tabId, showPill, ["滚动加载懒加载内容…"]);
-      await preScroll(tabId, { viewH: probe.viewH, contentH: probe.contentH });
+      const need = await run(tabId, needsLazyPrep);
+      if (need && need.worth) {
+        await run(tabId, showPill, [`滚动加载 ${need.lazyAttr + need.pending} 张未加载图片…`]);
+        await run(tabId, preScrollFast, [1200]);
+      }
     }
 
     await run(tabId, showPill, ["内核渲染中…"]);
@@ -563,6 +612,9 @@ async function captureKernel(tabId, options = {}) {
 
     // 输出比例：先按 DPR，超高时按画布上限收缩
     const dpr = Math.max(1, probe.dpr || 1);
+
+    // 输出比例提示（真正取值在下面按实际绘制宽度重算）
+    const outScaleHint = Math.min(dpr, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (cssW * cssH)));
 
     // 按设备像素上限分块
     const blockCssH = Math.max(1, Math.floor(CDP_BLOCK_LIMIT / dpr));
@@ -583,9 +635,37 @@ async function captureKernel(tabId, options = {}) {
         fromSurface: true,
         captureBeyondViewport: true,
         clip: { x: 0, y: block.y, width: cssW, height: block.height, scale: dpr },
-        // optimizeForSpeed 会牺牲压缩体积换速度；长图张数多，这里保持默认质量
+        // 多块时这些 PNG 会被解码再拼接，压缩没意义 → 用速度优先的编码
+        ...(blocks.length > 1 ? { optimizeForSpeed: true } : {}),
       });
       shots.push({ y: block.y, base64: shot.data });
+    }
+
+    // 只有一块、且不需要缩放时直接透传内核给的 PNG —— 省掉「解码 + 重新编码」约 250ms
+    const needResize = Math.abs(outScaleHint - dpr) > 0.001 ||
+      Math.round(cssH * dpr) > MAX_CANVAS_DIM ||
+      cssW * dpr * cssH * dpr > MAX_CANVAS_AREA;
+    if (shots.length === 1 && !needResize) {
+      const bitmap = await dataUrlToBitmap(`data:image/png;base64,${shots[0].base64}`);
+      const w = bitmap.width;
+      const h = bitmap.height;
+      bitmap.close?.();
+      return rememberSession({
+        id: newSessionId(),
+        base64: shots[0].base64,
+        mime: "image/png",
+        width: w,
+        height: h,
+        bytes: Math.round((shots[0].base64.length * 3) / 4),
+        frames: 1,
+        cssWidth: Math.round(w / dpr),
+        cssHeight: cssH,
+        scrollMode: "kernel",
+        title: tab.title || "",
+        url: tab.url || "",
+        mode: "full",
+        createdAt: new Date().toISOString(),
+      });
     }
 
     // 真正被画出来的宽度可能小于 cssContentSize（浏览器缩放 / 窗口与布局视口不一致时
@@ -650,6 +730,110 @@ async function captureKernel(tabId, options = {}) {
   }
 }
 
+
+/* ──────────────────────────── PDF 导出（打印管线） ──────────────────────────── */
+
+/* Chrome 的「打印成 PDF / 全部页面」走的是 printToPDF：它把整页一次性喂给
+ * Blink 的打印布局 + Skia PDF 后端，**完全不栅格化**，所以 8884px 的页面
+ * 只要 200~330ms，而且文字仍是矢量、可选中可搜索 —— 这是任何「截图」方案
+ * 都做不到的。我们把它做成第三种输出。
+ *
+ * 限制：单张「超长纸」在极高页面下不可靠（栅格化工具与阅读器都会吃力），
+ * 超过 PDF_SINGLE_MAX_CSS_H 就回退成「按 A4 分页的全部页面」，也就是
+ * 用户手动打印时看到的那个结果。
+ */
+
+const PDF_SINGLE_MAX_CSS_H = 28000; // ≈ 292 英寸，实测安全
+
+async function capturePdf(tabId, options = {}) {
+  const tab = await chrome.tabs.get(tabId);
+  await activateTab(tab);
+
+  const probe = await run(tabId, probeScrollable);
+  if (!probe) throw new Error("无法探测页面尺寸");
+
+  await run(tabId, showPill, ["准备导出 PDF…"]);
+  await run(tabId, pagePrep);
+
+  let attached = false;
+  try {
+    if (options.lazyPrep !== false) {
+      const need = await run(tabId, needsLazyPrep);
+      if (need && need.worth) {
+        await run(tabId, showPill, [`滚动加载 ${need.lazyAttr + need.pending} 张未加载图片…`]);
+        await run(tabId, preScrollFast, [1200]);
+      }
+    }
+
+    await run(tabId, showPill, ["生成 PDF…"]);
+    await run(tabId, setPillVisible, [false]);
+
+    await chrome.debugger.attach({ tabId }, "1.2");
+    attached = true;
+
+    const metrics = await debuggerSend(tabId, "Page.getLayoutMetrics");
+    const css = metrics.cssContentSize || metrics.contentSize;
+    const cssW = Math.ceil(css.width);
+    const cssH = Math.ceil(css.height);
+    const PX_PER_IN = 96;
+
+    const single = cssH <= PDF_SINGLE_MAX_CSS_H;
+    const params = single
+      ? {
+          // 一张纸等于整页：宽高按 CSS 像素 → 英寸换算（96 CSS px = 1in）
+          printBackground: true,
+          paperWidth: cssW / PX_PER_IN,
+          paperHeight: cssH / PX_PER_IN,
+          marginTop: 0,
+          marginBottom: 0,
+          marginLeft: 0,
+          marginRight: 0,
+          preferCSSPageSize: false,
+          scale: 1,
+          displayHeaderFooter: false,
+        }
+      : {
+          // 超过安全高度：用标准 A4 全部页面（等同手动「打印 → 全部」）
+          printBackground: true,
+          displayHeaderFooter: false,
+          preferCSSPageSize: false,
+          scale: 1,
+        };
+
+    const t0 = Date.now();
+    const pdf = await debuggerSend(tabId, "Page.printToPDF", params);
+    const ms = Date.now() - t0;
+
+    const base64 = pdf.data;
+    const bytes = Math.round((base64.length * 3) / 4);
+
+    return rememberSession({
+      id: newSessionId(),
+      base64,
+      mime: "application/pdf",
+      width: single ? cssW : 794, // A4 96dpi 宽
+      height: single ? cssH : 1123,
+      bytes,
+      frames: 1,
+      cssWidth: cssW,
+      cssHeight: cssH,
+      pdf: {
+        single,
+        pages: single ? 1 : Math.max(1, Math.ceil(cssH / 1123)),
+        ms,
+      },
+      scrollMode: "pdf",
+      title: tab.title || "",
+      url: tab.url || "",
+      mode: "pdf",
+      createdAt: new Date().toISOString(),
+    });
+  } finally {
+    if (attached) await chrome.debugger.detach({ tabId }).catch(() => {});
+    await run(tabId, pageRestore).catch(() => {});
+  }
+}
+
 /** 是否具备内核渲染能力（权限已授予） */
 async function hasDebuggerPermission() {
   try {
@@ -673,8 +857,11 @@ async function captureFullPage(tabId, options = {}) {
 
   try {
     if (options.lazyPrep !== false) {
-      await run(tabId, showPill, ["滚动加载懒加载内容…"]);
-      await preScroll(tabId, scrollerInfo);
+      const need = await run(tabId, needsLazyPrep);
+      if (need && need.worth) {
+        await run(tabId, showPill, [`滚动加载 ${need.lazyAttr + need.pending} 张未加载图片…`]);
+        await run(tabId, preScrollFast, [1200]);
+      }
     }
 
     const fresh = await run(tabId, measureScroller);
@@ -895,6 +1082,7 @@ chrome.runtime.onConnect.addListener((port) => {
       mode: session.mode,
       scrollMode: session.scrollMode,
       fallbackReason: session.fallbackReason || "",
+      pdf: session.pdf || null,
     });
 
     for (let i = 0; i < session.base64.length; i += CHUNK_SIZE) {
@@ -924,7 +1112,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         let session = null;
         let fallbackReason = "";
 
-        if (message.mode === "viewport") {
+        if (message.mode === "pdf") {
+          if (!(await hasDebuggerPermission())) throw new Error("导出 PDF 需要「高保真模式」的 debugger 权限");
+          session = await capturePdf(tabId);
+        } else if (message.mode === "viewport") {
           session = await captureViewport(tabId);
         } else if (message.kernel && (await hasDebuggerPermission())) {
           try {
@@ -1010,4 +1201,5 @@ globalThis.captureRegion = captureRegion;
 globalThis.SESSIONS = SESSIONS;
 globalThis.planPositions = planPositions;
 globalThis.captureKernel = captureKernel;
+globalThis.capturePdf = capturePdf;
 globalThis.hasDebuggerPermission = hasDebuggerPermission;

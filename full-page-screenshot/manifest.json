@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "整页截屏",
-  "version": "1.1.0",
-  "description": "滚动拼接或内核渲染截取超长网页整页截图，也支持可见区域与框选区域，可保存 PNG/JPEG 或复制到剪贴板。",
+  "version": "1.2.0",
+  "description": "整页截屏：打印管线导出矢量 PDF（最快）、内核渲染 PNG、滚动拼接兜底；支持可见区域与框选。",
   "action": {
     "default_title": "整页截屏",
     "default_popup": "popup.html",

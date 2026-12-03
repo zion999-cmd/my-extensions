@@ -14,7 +14,7 @@ function setStatus(text, kind = "") {
 
 function setBusy(value) {
   busy = value;
-  for (const id of ["fullBtn", "viewportBtn", "regionBtn"]) $(id).disabled = value;
+  for (const id of ["fullBtn", "pdfBtn", "viewportBtn", "regionBtn"]) $(id).disabled = value;
 }
 
 function isBlockedPage(url) {
@@ -51,6 +51,37 @@ async function startFull() {
     });
     if (!response || !response.ok) throw new Error((response && response.error) || "启动失败");
     // 弹窗必须关闭：否则用户看到的页面焦点仍在弹窗上，也容易被误操作打断
+    window.close();
+  } catch (error) {
+    setStatus(friendlyError(error), "error");
+    setBusy(false);
+  }
+}
+
+async function startPdf() {
+  if (busy || !tab) return;
+  if (isBlockedPage(tab.url)) {
+    setStatus("此页面不允许导出（浏览器内部页面 / 扩展商店）。", "error");
+    return;
+  }
+
+  const granted = await chrome.permissions.contains({ permissions: ["debugger"] }).catch(() => false);
+  if (!granted) {
+    setStatus("导出 PDF 需要先在「高保真模式」里授权。", "error");
+    $("kernelToggle").focus();
+    return;
+  }
+
+  setBusy(true);
+  setStatus("生成 PDF 中…（打印管线，通常 0.3–1 秒）");
+
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "START_CAPTURE",
+      tabId: tab.id,
+      mode: "pdf",
+    });
+    if (!response || !response.ok) throw new Error((response && response.error) || "启动失败");
     window.close();
   } catch (error) {
     setStatus(friendlyError(error), "error");
@@ -158,6 +189,7 @@ async function onKernelToggle() {
 
 function bindEvents() {
   $("fullBtn").addEventListener("click", startFull);
+  $("pdfBtn").addEventListener("click", startPdf);
   $("viewportBtn").addEventListener("click", startViewport);
   $("regionBtn").addEventListener("click", startRegion);
   $("hideFixed").addEventListener("change", saveOptions);
@@ -222,7 +254,7 @@ async function preflight() {
     if (kernelReady) {
       const blocks = Math.ceil((probe.contentH * (probe.dpr || 1)) / 16384);
       setStatus(
-        `内核渲染：${blocks > 1 ? `${blocks} 块 ` : ""}约 2–3 秒出图（页面会短暂显示「正在调试」提示条）。`,
+        `截图约 1 秒${blocks > 1 ? `（${blocks} 块）` : ""}；「导出 PDF」更快（打印管线，约 0.3 秒，文字可选中）。`,
       );
     } else {
       setStatus(`滚动拼接：将截取 ${frames} 屏，约需 ${Math.ceil(frames * 0.6)} 秒（Chrome 限速 2 张/秒）。`);

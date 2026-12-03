@@ -73,8 +73,14 @@ function assembleBlob() {
 }
 
 function finish() {
-  const image = $("shot");
   assembleBlob();
+
+  if (state.meta && state.meta.mime === "application/pdf") {
+    finishPdf();
+    return;
+  }
+
+  const image = $("shot");
   image.onload = () => {
     state.assembled = true;
     $("loading").hidden = true;
@@ -118,6 +124,45 @@ function triggerDownload(href, filename) {
   anchor.click();
   anchor.remove();
   showToast(`已保存 ${filename}`);
+}
+
+async function finishPdf() {
+  const meta = state.meta;
+  $("loading").hidden = true;
+  $("pdfView").data = state.objectUrl;
+  $("pdfView").hidden = false;
+
+  // PDF 模式：保存按钮改成「保存 PDF」，隐藏 JPG / 复制 / 缩放，额外给「打印」
+  for (const id of ["saveJpgBtn", "copyBtn", "zoomBtn"]) $(id).hidden = true;
+  $("saveBtn").textContent = "保存 PDF";
+  $("saveBtn").disabled = false;
+  $("printBtn").hidden = false;
+  $("printBtn").disabled = false;
+
+  const pdf = meta.pdf || {};
+  $("meta").textContent = [
+    pdf.single ? `单页 ${meta.width} × ${meta.height} px` : `${pdf.pages || "多"} 页 · A4 分页`,
+    "矢量 PDF（文字可选中）",
+    formatBytes(meta.bytes),
+    pdf.ms ? `${pdf.ms}ms` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  $("title").textContent = meta.title || "整页 PDF";
+  document.title = `${meta.title || "整页"} · PDF`;
+  setProgress(1);
+  state.assembled = true;
+}
+
+/** PDF 的保存：直接存 blob（printToPDF 给的是 PDF 字节流） */
+function downloadPdf() {
+  triggerDownload(state.objectUrl, safeName(state.meta.title, "pdf"));
+}
+
+function printPdf() {
+  const frame = window.open(state.objectUrl, "_blank");
+  if (frame) setTimeout(() => frame.print?.(), 800);
+  else showToast("请允许弹窗后重试，或直接打开 PDF 打印", "error");
 }
 
 async function download(kind) {
@@ -280,7 +325,11 @@ bootStreaming();
 
 /* ─────────────────────────────────── 交互 ─────────────────────────────────── */
 
-$("saveBtn").addEventListener("click", () => download("png"));
+$("saveBtn").addEventListener("click", () => {
+  if (state.meta && state.meta.mime === "application/pdf") downloadPdf();
+  else download("png");
+});
+$("printBtn").addEventListener("click", printPdf);
 $("saveJpgBtn").addEventListener("click", () => download("jpg"));
 $("copyBtn").addEventListener("click", copyImage);
 $("zoomBtn").addEventListener("click", toggleZoom);
@@ -288,7 +337,8 @@ $("zoomBtn").addEventListener("click", toggleZoom);
 document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
     event.preventDefault();
-    download("png");
+    if (state.meta && state.meta.mime === "application/pdf") downloadPdf();
+    else download("png");
   }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c" && state.assembled) {
     // 不拦截选中文本的复制，只在没选中内容时复制图片

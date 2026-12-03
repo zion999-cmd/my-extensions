@@ -16,6 +16,7 @@
         <button id="saveJpgBtn" class="btn" type="button" disabled>保存 JPG</button>
         <button id="copyBtn" class="btn" type="button" disabled>复制图片</button>
         <button id="zoomBtn" class="btn" type="button" disabled>原始尺寸</button>
+        <button id="printBtn" class="btn" type="button" disabled hidden>打印</button>
       </div>
     </header>
 
@@ -27,6 +28,7 @@
         <p id="loadingText">正在接收截图…</p>
       </div>
       <img id="shot" alt="整页截图" hidden />
+      <object id="pdfView" data="about:blank" type="application/pdf" hidden></object>
     </main>
 
     <div id="toast" class="toast" hidden></div>

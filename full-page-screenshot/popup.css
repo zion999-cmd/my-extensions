@@ -139,6 +139,13 @@ h1 {
   transition: background 0.15s, border-color 0.15s;
 }
 
+.btn.highlight {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+  background: color-mix(in oklab, var(--accent) 8%, var(--bg));
+  font-weight: 600;
+}
+
 .btn:hover:not([disabled]) {
   background: var(--soft);
   border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
