@@ -100,6 +100,7 @@ function pagePrep() {
 
   // 注意：注入函数不能调用 SW 作用域里的其它函数（会被单独序列化执行），
   // 所以这里把测量逻辑内联一份。
+  const measure = () => {
   if (scroller) {
     const rect = scroller.getBoundingClientRect();
     return {
@@ -126,6 +127,12 @@ function pagePrep() {
     scrollTop: window.scrollY,
     rect: { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight },
   };
+  };
+
+  // 隐藏滚动条会让布局重排（innerWidth 从 756 变 800），等两帧后再量
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(measure())));
+  });
 }
 
 /** 量当前滚动容器（内容高度 / 可见高度 / 在视口中的位置 / 当前位置） */
@@ -285,6 +292,8 @@ function probeScrollable() {
       contentH: winContentH,
       viewH: window.innerHeight,
       viewW: window.innerWidth,
+      dpr: window.devicePixelRatio || 1,
+      rect: { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight },
       tight: false,
     };
   }
@@ -307,11 +316,19 @@ function probeScrollable() {
   }
 
   if (best) {
+    const rect = best.node.getBoundingClientRect();
     return {
       mode: "element",
       contentH: best.node.scrollHeight,
       viewH: best.node.clientHeight,
       viewW: best.node.clientWidth,
+      dpr: window.devicePixelRatio || 1,
+      rect: {
+        top: Math.max(0, rect.top),
+        left: Math.max(0, rect.left),
+        width: rect.width,
+        height: rect.height,
+      },
       tight: best.node.scrollHeight - best.node.clientHeight <= 40,
     };
   }
@@ -321,6 +338,8 @@ function probeScrollable() {
     contentH: winContentH,
     viewH: window.innerHeight,
     viewW: window.innerWidth,
+    dpr: window.devicePixelRatio || 1,
+    rect: { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight },
     tight: true,
   };
 }
@@ -482,6 +501,148 @@ async function preScroll(tabId, metrics) {
   }
   await run(tabId, scrollScroller, [0]);
   await sleep(220);
+}
+
+
+/* ──────────────────────────── 内核渲染整页（CDP） ──────────────────────────── */
+
+/* 通过 chrome.debugger 调 CDP 的 Page.captureScreenshot({captureBeyondViewport:true})，
+ * 让浏览器内核直接把整页画出来，一次成型 —— 无缝、无重复顶栏、比逐屏拼接快一个量级。
+ *
+ * 两条硬约束（都是实测出来的）：
+ *   1. 内核渲染不会触发懒加载 → 仍要先滚动一遍。
+ *   2. 单张 surface 上限 16384 **设备像素**，超出后内容会从第 0 行开始重复（不报错！）
+ *      → 按 16384/dpr 的高度分块截取，再按顺序拼接。
+ *
+ * 需要 `debugger` 权限（可选权限，用户主动开启），Chrome 会显示「正在调试此浏览器」黄条。
+ */
+
+const CDP_BLOCK_LIMIT = 16384; // 设备像素
+const KERNEL_MAX_CSS_HEIGHT = 120000; // 再高就太慢/太吃内存，回退拼接
+
+async function debuggerSend(tabId, method, params) {
+  return chrome.debugger.sendCommand({ tabId }, method, params);
+}
+
+/** 用 CDP 截整页。失败抛错，由调用方回退到滚动拼接。 */
+async function captureKernel(tabId, options = {}) {
+  const tab = await chrome.tabs.get(tabId);
+  await activateTab(tab);
+
+  const probe = await run(tabId, probeScrollable);
+  if (!probe) throw new Error("无法探测页面尺寸");
+  if (probe.mode !== "window") {
+    // 内部滚动容器在 captureBeyondViewport 下的布局会变（视口被放大），结果不可控 → 交给拼接
+    throw new Error("该页面内容在内部滚动容器里，内核渲染不适用");
+  }
+  if (probe.contentH > KERNEL_MAX_CSS_HEIGHT) {
+    throw new Error(`页面过高（${Math.round(probe.contentH)}px），内核渲染不适用`);
+  }
+
+  await run(tabId, showPill, ["准备内核渲染…"]);
+  await run(tabId, pagePrep); // 隐藏滚动条、关平滑滚动
+
+  let attached = false;
+  try {
+    if (options.lazyPrep !== false) {
+      await run(tabId, showPill, ["滚动加载懒加载内容…"]);
+      await preScroll(tabId, { viewH: probe.viewH, contentH: probe.contentH });
+    }
+
+    await run(tabId, showPill, ["内核渲染中…"]);
+    // 截图前隐藏气泡
+    await run(tabId, setPillVisible, [false]);
+
+    await chrome.debugger.attach({ tabId }, "1.2");
+    attached = true;
+
+    const metrics = await debuggerSend(tabId, "Page.getLayoutMetrics");
+    const css = metrics.cssContentSize || metrics.contentSize;
+    const cssW = Math.ceil(css.width);
+    const cssH = Math.max(Math.ceil(css.height), Math.ceil(probe.viewH));
+
+    // 输出比例：先按 DPR，超高时按画布上限收缩
+    const dpr = Math.max(1, probe.dpr || 1);
+    let outScale = Math.min(dpr, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (cssW * cssH)));
+    outScale = Math.max(outScale, 0.05);
+
+    // 按设备像素上限分块
+    const blockCssH = Math.max(1, Math.floor(CDP_BLOCK_LIMIT / dpr));
+    const blocks = [];
+    for (let y = 0; y < cssH; y += blockCssH) {
+      blocks.push({ y, height: Math.min(blockCssH, cssH - y) });
+    }
+
+    const shots = [];
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i];
+      if (blocks.length > 1) {
+        await run(tabId, showPill, [`内核渲染 ${i + 1}/${blocks.length}…`]);
+        await run(tabId, setPillVisible, [false]);
+      }
+      const shot = await debuggerSend(tabId, "Page.captureScreenshot", {
+        format: "png",
+        fromSurface: true,
+        captureBeyondViewport: true,
+        clip: { x: 0, y: block.y, width: cssW, height: block.height, scale: dpr },
+        // optimizeForSpeed 会牺牲压缩体积换速度；长图张数多，这里保持默认质量
+      });
+      shots.push({ y: block.y, base64: shot.data });
+    }
+
+    const width = Math.max(1, Math.round(cssW * outScale));
+    const height = Math.max(1, Math.round(cssH * outScale));
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+
+    for (const shot of shots) {
+      const bitmap = await dataUrlToBitmap(`data:image/png;base64,${shot.base64}`);
+      const dy = Math.round(shot.y * outScale);
+      const dh = Math.round(bitmap.height * (outScale / dpr));
+      const visible = Math.min(dh, height - dy);
+      if (visible > 0) {
+        const sourceH = Math.round(visible / (outScale / dpr));
+        ctx.drawImage(bitmap, 0, 0, bitmap.width, sourceH, 0, dy, width, visible);
+      }
+      bitmap.close?.();
+    }
+
+    const blob = await canvas.convertToBlob({ type: "image/png" });
+    const base64 = bufferToBase64(await blob.arrayBuffer());
+
+    return rememberSession({
+      id: newSessionId(),
+      base64,
+      mime: "image/png",
+      width,
+      height,
+      bytes: blob.size,
+      frames: shots.length,
+      cssWidth: cssW,
+      cssHeight: cssH,
+      scrollMode: "kernel",
+      title: tab.title || "",
+      url: tab.url || "",
+      mode: "full",
+      createdAt: new Date().toISOString(),
+    });
+  } finally {
+    if (attached) {
+      await chrome.debugger.detach({ tabId }).catch(() => {});
+    }
+    await run(tabId, pageRestore).catch(() => {});
+  }
+}
+
+/** 是否具备内核渲染能力（权限已授予） */
+async function hasDebuggerPermission() {
+  try {
+    return await chrome.permissions.contains({ permissions: ["debugger"] });
+  } catch {
+    return false;
+  }
 }
 
 /* ────────────────────────────────── 主流程 ────────────────────────────────── */
@@ -719,6 +880,7 @@ chrome.runtime.onConnect.addListener((port) => {
       url: session.url,
       mode: session.mode,
       scrollMode: session.scrollMode,
+      fallbackReason: session.fallbackReason || "",
     });
 
     for (let i = 0; i < session.base64.length; i += CHUNK_SIZE) {
@@ -745,10 +907,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: true, started: true });
 
       try {
-        const session =
-          message.mode === "viewport"
-            ? await captureViewport(tabId)
-            : await captureFullPage(tabId, { hideFixed: message.hideFixed });
+        let session = null;
+        let fallbackReason = "";
+
+        if (message.mode === "viewport") {
+          session = await captureViewport(tabId);
+        } else if (message.kernel && (await hasDebuggerPermission())) {
+          try {
+            session = await captureKernel(tabId);
+          } catch (error) {
+            // 内核不可用（DevTools 占用 / 内部滚动容器 / 页面过高）→ 静默回退拼接
+            fallbackReason = String((error && error.message) || error);
+          }
+        }
+
+        if (!session) {
+          session = await captureFullPage(tabId, { hideFixed: message.hideFixed });
+          session.fallbackReason = fallbackReason;
+        }
+
         await openViewer(session);
       } catch (error) {
         const text = String((error && error.message) || error);
@@ -818,3 +995,5 @@ globalThis.captureViewport = captureViewport;
 globalThis.captureRegion = captureRegion;
 globalThis.SESSIONS = SESSIONS;
 globalThis.planPositions = planPositions;
+globalThis.captureKernel = captureKernel;
+globalThis.hasDebuggerPermission = hasDebuggerPermission;

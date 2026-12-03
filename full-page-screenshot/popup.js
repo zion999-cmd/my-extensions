@@ -47,6 +47,7 @@ async function startFull() {
       tabId: tab.id,
       mode: "full",
       hideFixed: $("hideFixed").checked,
+      kernel: options.kernel !== false && (await chrome.permissions.contains({ permissions: ["debugger"] }).catch(() => false)),
     });
     if (!response || !response.ok) throw new Error((response && response.error) || "启动失败");
     // 弹窗必须关闭：否则用户看到的页面焦点仍在弹窗上，也容易被误操作打断
@@ -98,23 +99,61 @@ async function startRegion() {
   }
 }
 
+let options = { hideFixed: true, kernel: true };
+
 async function loadOptions() {
   try {
-    const { options } = await chrome.storage.local.get(OPTIONS_KEY);
-    if (options && typeof options.hideFixed === "boolean") {
-      $("hideFixed").checked = options.hideFixed;
-    }
+    const stored = await chrome.storage.local.get(OPTIONS_KEY);
+    if (stored && stored.options) options = { ...options, ...stored.options };
+    if (typeof options.hideFixed === "boolean") $("hideFixed").checked = options.hideFixed;
   } catch {
-    /* 默认值即可 */
+    /* 用默认值 */
   }
 }
 
 async function saveOptions() {
   try {
-    await chrome.storage.local.set({ [OPTIONS_KEY]: { hideFixed: $("hideFixed").checked } });
+    await chrome.storage.local.set({
+      [OPTIONS_KEY]: { hideFixed: $("hideFixed").checked, kernel: options.kernel },
+    });
   } catch {
     /* 忽略 */
   }
+}
+
+/* ── 高保真（内核渲染）权限 ── */
+async function refreshKernelState() {
+  const toggle = $("kernelToggle");
+  const label = $("kernelState");
+  let granted = false;
+  try {
+    granted = await chrome.permissions.contains({ permissions: ["debugger"] });
+  } catch {
+    granted = false;
+  }
+  toggle.checked = granted && options.kernel !== false;
+  label.textContent = granted ? "已授权" : "需授权";
+  label.className = `state${granted ? " on" : ""}`;
+  return granted;
+}
+
+async function onKernelToggle() {
+  const toggle = $("kernelToggle");
+  if (!toggle.checked) {
+    options.kernel = false;
+    await saveOptions();
+    await refreshKernelState();
+    return;
+  }
+  const granted = await chrome.permissions.request({ permissions: ["debugger"] });
+  options.kernel = !!granted;
+  await saveOptions();
+  await refreshKernelState();
+  if (!granted) {
+    setStatus("未授权：将使用滚动拼接模式（效果稍差但兼容性最好）。", "error");
+    return;
+  }
+  setStatus("已启用高保真模式：截图时 Chrome 会显示「正在调试此浏览器」提示条。");
 }
 
 function bindEvents() {
@@ -122,11 +161,13 @@ function bindEvents() {
   $("viewportBtn").addEventListener("click", startViewport);
   $("regionBtn").addEventListener("click", startRegion);
   $("hideFixed").addEventListener("change", saveOptions);
+  $("kernelToggle").addEventListener("change", onKernelToggle);
 }
 
 (async () => {
   bindEvents();
   await loadOptions();
+  await refreshKernelState();
 
   try {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -176,7 +217,16 @@ async function preflight() {
 
     const where = probe.mode === "element" ? "内部滚动区域" : "页面";
     $("fullSub").textContent = `预计 ${frames} 屏 · ${where} ${Math.round(probe.contentH)}px`;
-    setStatus(`将截取 ${frames} 屏，约需 ${Math.ceil(frames * 0.6)} 秒（Chrome 限速 2 张/秒）。`);
+
+    const kernelReady = await chrome.permissions.contains({ permissions: ["debugger"] }).catch(() => false);
+    if (kernelReady) {
+      const blocks = Math.ceil((probe.contentH * (probe.dpr || 1)) / 16384);
+      setStatus(
+        `内核渲染：${blocks > 1 ? `${blocks} 块 ` : ""}约 2–3 秒出图（页面会短暂显示「正在调试」提示条）。`,
+      );
+    } else {
+      setStatus(`滚动拼接：将截取 ${frames} 屏，约需 ${Math.ceil(frames * 0.6)} 秒（Chrome 限速 2 张/秒）。`);
+    }
   } catch {
     /* 预检失败不阻塞使用 */
   }

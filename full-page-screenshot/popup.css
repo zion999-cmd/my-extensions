@@ -169,6 +169,36 @@ button[disabled] {
   flex: none;
 }
 
+.option span {
+  flex: 1;
+  min-width: 0;
+}
+
+.option small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  opacity: 0.75;
+}
+
+.state {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-style: normal;
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.state.on {
+  background: color-mix(in oklab, var(--accent) 14%, var(--bg));
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+}
+
 .status {
   margin: 10px 14px 0;
   padding: 7px 10px;

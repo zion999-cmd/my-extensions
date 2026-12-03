@@ -34,8 +34,16 @@
     </div>
 
     <label class="option">
+      <input id="kernelToggle" type="checkbox" />
+      <span>
+        高保真模式（内核渲染）<em id="kernelState" class="state">需授权</em>
+        <small>用浏览器内核直接渲染整页：无缝、更快；不适用于内部滚动容器的页面</small>
+      </span>
+    </label>
+
+    <label class="option">
       <input id="hideFixed" type="checkbox" checked />
-      <span>隐藏固定/吸顶元素（避免每屏重复出现顶栏）</span>
+      <span>隐藏固定/吸顶元素（拼接模式下避免每屏重复出现顶栏）</span>
     </label>
 
     <div id="status" class="status">点击「整页截取」后本面板会自动关闭。</div>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "整页截屏",
-  "version": "1.0.1",
-  "description": "滚动拼接截取超长网页的整页截图，也支持可见区域与框选区域，可保存 PNG/JPEG 或直接复制到剪贴板。",
+  "version": "1.1.0",
+  "description": "滚动拼接或内核渲染截取超长网页整页截图，也支持可见区域与框选区域，可保存 PNG/JPEG 或复制到剪贴板。",
   "action": {
     "default_title": "整页截屏",
     "default_popup": "popup.html",
@@ -27,5 +27,8 @@
     "scripting",
     "storage",
     "clipboardWrite"
+  ],
+  "optional_permissions": [
+    "debugger"
   ]
 }

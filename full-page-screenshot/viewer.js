@@ -81,13 +81,27 @@ function finish() {
     image.hidden = false;
     for (const id of ["saveBtn", "saveJpgBtn", "copyBtn", "zoomBtn"]) $(id).disabled = false;
     const meta = state.meta;
+    const how =
+      meta.scrollMode === "kernel"
+        ? "内核渲染"
+        : meta.mode === "region"
+          ? "框选"
+          : meta.mode === "viewport"
+            ? "可见区域"
+            : meta.frames > 1
+              ? `${meta.frames} 屏拼接`
+              : "单屏";
     $("meta").textContent = [
       `${meta.width} × ${meta.height} px`,
-      meta.frames > 1 ? `${meta.frames} 屏拼接` : "单屏",
+      how,
       formatBytes(meta.bytes),
     ]
       .filter(Boolean)
       .join(" · ");
+
+    if (meta.fallbackReason) {
+      showToast(`已回退到滚动拼接：${meta.fallbackReason}`, "error");
+    }
     $("title").textContent = meta.title || "截图预览";
     document.title = `${meta.title || "截图"} · ${meta.width}×${meta.height}`;
     setProgress(1);
