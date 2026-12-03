@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>内部滚动容器 · 自测页</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      body { background: #fff; }
+
+      /* 关键：页面本身不滚动（html 高度 = 视口），内容放在内层滚动容器里。
+         很多站点（管理后台、知乎类信息流）就是这样布局的。 */
+      #app { position: absolute; inset: 0; display: flex; flex-direction: column; }
+      #chrome { height: 60px; background: rgb(20, 20, 20); color: #fff; display: flex; align-items: center; padding: 0 16px; flex: none; }
+      #scroller { flex: 1; overflow-y: auto; overflow-x: hidden; }
+
+      .band { height: 600px; display: flex; align-items: flex-start; justify-content: center; padding-top: 30px; font-size: 34px; font-weight: 800; color: rgba(0,0,0,.55); }
+      #s1 { background: rgb(210, 40, 40); }
+      #s2 { background: rgb(40, 130, 210); }
+      #s3 { background: rgb(50, 165, 95); }
+      #s4 { background: rgb(235, 190, 40); }
+      #s5 { background: rgb(150, 70, 210); }
+      #s6 { background: rgb(40, 180, 180); }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header id="chrome">固定工具栏（在滚动容器之外）</header>
+      <div id="scroller">
+        <section class="band" id="s1">SCROLL 1</section>
+        <section class="band" id="s2">SCROLL 2</section>
+        <section class="band" id="s3">SCROLL 3</section>
+        <section class="band" id="s4">SCROLL 4</section>
+        <section class="band" id="s5">SCROLL 5</section>
+        <section class="band" id="s6">SCROLL 6</section>
+      </div>
+    </div>
+  </body>
+</html>

@@ -155,4 +155,29 @@ function bindEvents() {
   }
 
   setStatus("点击「整页截取」后本面板会自动关闭。");
+  await preflight();
 })();
+
+/** 预检：提前算出会截几屏，避免「点了整页却只得到当前页」的困惑。
+ *  页面本身不滚动（内容在内部滚动容器里）时如实说明。 */
+async function preflight() {
+  if (!tab) return;
+  try {
+    const response = await chrome.runtime.sendMessage({ type: "PREFLIGHT", tabId: tab.id });
+    if (!response || !response.ok || !response.probe) return;
+    const probe = response.probe;
+    const frames = probe.contentH <= probe.viewH ? 1 : Math.ceil((probe.contentH - probe.viewH) / probe.viewH) + 1;
+
+    if (frames <= 1) {
+      $("fullSub").textContent = `内容已在视口内（${Math.round(probe.contentH)}px，1 屏）`;
+      setStatus("该页面内容不足一屏；若是内部滚动区域，试试「框选区域」。");
+      return;
+    }
+
+    const where = probe.mode === "element" ? "内部滚动区域" : "页面";
+    $("fullSub").textContent = `预计 ${frames} 屏 · ${where} ${Math.round(probe.contentH)}px`;
+    setStatus(`将截取 ${frames} 屏，约需 ${Math.ceil(frames * 0.6)} 秒（Chrome 限速 2 张/秒）。`);
+  } catch {
+    /* 预检失败不阻塞使用 */
+  }
+}

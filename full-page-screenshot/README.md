@@ -5,6 +5,11 @@
 
 > Chrome 只提供 `captureVisibleTab`（截当前可见区域），没有整页截图 API。所以这里用
 > **滚动 + 拼接**：不依赖物理屏幕大小。
+>
+> 会自动识别「真正在滚动的容器」：很多站点（管理后台、信息流）把内容放在
+> `body{overflow:hidden}` + 内层 `div{overflow:auto}` 里，这时 `documentElement.scrollHeight`
+> 等于视口高度——按 window 高度规划就只会截到 1 屏。本扩展会找到这个内层容器，
+> 按它的内容高度逐屏截取，并裁剪掉容器外的固定工具栏 / 侧边栏。
 
 ![icon](icons/icon128.png)
 
@@ -18,7 +23,7 @@
 
 | 操作 | 说明 |
 | --- | --- |
-| **整页截取** | 从页面顶部滚到底，逐屏截图后拼接。15 屏的页面约 10 秒（Chrome 限制每秒最多 2 次截图）。 |
+| **整页截取** | 从页面顶部滚到底，逐屏截图后拼接。15 屏的页面约 10 秒（Chrome 限制每秒最多 2 次截图）。弹窗会先预检并提示「预计 N 屏」。 |
 | **可见区域** | 只截当前视口，秒出。 |
 | **框选区域** | 在页面上拖拽选框，松手即截；Esc 取消；选框会实时显示尺寸。 |
 
@@ -45,6 +50,15 @@ popup ──START_CAPTURE──▶ service worker
                         viewer.html?s=<id>  ← 新标签页，通过 port 分块接收 PNG
 ```
 
+### 滚动容器识别
+
+1. `documentElement` 能滚（内容高度 > 视口 + 40px）→ 用 window 滚动
+2. 否则遍历元素，找 `overflow-y` 为 auto/scroll/overlay/hidden 且
+   `scrollHeight - clientHeight` 最大的那个 → 用它滚动，并按它的矩形裁剪每帧
+3. 都找不到 → 内容本身就在一屏内，如实提示「1 屏」，而不是硬截出重复画面
+4. 滚动过程中内容变长（无限加载 / 图片撑开）→ 自动追加截取位置
+5. 滚不动了（虚拟滚动、内容完全覆盖）→ 直接报错并建议改用框选，避免产出「N 张一样的截图」
+
 踩过的坑（都已在代码里处理，测试里钉住）：
 
 | 坑 | 现象 | 处理 |
@@ -58,6 +72,8 @@ popup ──START_CAPTURE──▶ service worker
 | port 传图 | 500KB+ 的 `data:` URL 赋给 `img.src` 报 `ERR_INVALID_URL` | 改传 base64 载荷 → Blob → `URL.createObjectURL` |
 | 分块切在 `data:` 前缀 | `atob` 报 InvalidCharacterError | SW 只发 base64 载荷，mime 单独放 meta |
 | 后台标签丢 port 消息 | 预览页永远「正在接收…」 | 可见才连接 + 掉线重连 + 手动「重新加载图片」 |
+| **内部滚动容器** | 整页截图只有当前一屏 | 探测真正滚动容器 + 按内容高度规划（v1.0.1） |
+| 注入函数跨作用域调用 | 「页面准备失败」 | 注入函数必须自包含，不能调用 SW 里的其它函数 |
 
 ## 自测
 
@@ -65,8 +81,12 @@ popup ──START_CAPTURE──▶ service worker
 open test/long-page.html   # 也可以 index.html 打开，但扩展功能需在扩展页里
 ```
 
-`test/long-page.html` 是给自动化用的：13 条已知色带（可按坐标逐像素校验拼接无错位/无重复）、
-一条吸顶红栏（验证隐藏策略）、一个懒加载块（验证预滚动）、以及 `test/short-page.html`（单屏场景）。
+`test/` 里的页面都是给自动化用的：
+
+- `long-page.html`：12 条已知色带（逐像素校验拼接无错位/无重复）、吸顶红栏（验证隐藏策略）、
+  懒加载块（验证预滚动）
+- `inner-scroll.html`：页面本身不滚动、内容在内部容器的布局（**最容易截成 1 屏的那类站点**）
+- `short-page.html`：内容不足一屏
 
 ## 限制
 

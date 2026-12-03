@@ -1,12 +1,12 @@
-/* Service worker —— 整页截图的核心：滚动 → 逐屏截图 → 拼接 → 交给查看页
+/* Service worker —— 整页截图的核心：找滚动容器 → 逐屏截图 → 拼接 → 交给查看页
  *
  * 为什么必须滚动拼接：chrome.tabs.captureVisibleTab 只能截「当前可见区域」，
- * 没有整页截图的 API（MV3 也没有）。所以策略是：
- *   1. 注入样式：隐藏 fixed/sticky 元素（否则每屏都会重复出现顶栏）、隐藏滚动条
- *   2. 先快速滚一遍触发懒加载，再重新测量页面高度
- *   3. 按视口高度逐屏滚动 + 截图（Chrome 限制 2 次/秒，必须限速）
- *   4. OffscreenCanvas 按同一次截图比例拼接，超长时自动降采样（canvas 尺寸/面积上限）
- *   5. 打开查看页，通过 port 分块把 PNG 传过去（避免超大单条消息）
+ * MV3 没有整页截图 API。
+ *
+ * 关键难点：不少站点的内容不在 window 上滚动，而是放在一个内部滚动容器里
+ * （body{overflow:hidden} + 内层 div{overflow:auto}）。这时
+ * documentElement.scrollHeight === 视口高度，直接按 window 高度规划就只会截到 1 屏。
+ * 所以先探测「真正在滚动的元素」，再按它的内容高度规划。
  */
 
 const MAX_FRAMES = 120; // 超过就报错，避免把浏览器拖死
@@ -16,7 +16,7 @@ const MAX_CANVAS_AREA = 268000000; // 面积上限（Chrome 约 2.68 亿像素�
 const CHUNK_SIZE = 512 * 1024; // 传给查看页时每块的 base64 长度
 const KEEP_SESSIONS = 3;
 
-/** sessionId → { id, dataUrl, width, height, frames, title, url, createdAt } */
+/** sessionId → { id, base64, mime, width, height, frames, title, url, mode, ... } */
 const SESSIONS = new Map();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -25,8 +25,8 @@ let lastCaptureAt = 0;
 
 /* ───────────────────────── 页面侧注入函数（必须自包含） ───────────────────────── */
 
-/** 页面尺寸与滚动位置。vw/vh 用 innerWidth/Height —— 它们包含滚动条区域，
- *  与实际被 captureVisibleTab 拍到的内容区一致，因此可以直接当比例基准。 */
+/** 页面尺寸与滚动位置（window 基准）。vw/vh 用 innerWidth/Height —— 含滚动条区域，
+ *  与实际被 captureVisibleTab 拍到的内容区一致。 */
 function pageMetrics() {
   const de = document.documentElement;
   const body = document.body || {};
@@ -47,7 +47,8 @@ function pageMetrics() {
   };
 }
 
-/** 隐藏 fixed/sticky 顶栏、隐藏滚动条、关掉平滑滚动；返回需要还原的状态 */
+/** 找出真正承载滚动的容器：window 能滚就用 window；否则找「可滚动高度最大」的元素。
+ *  结果缓存在 window.__fpsState.scroller（null 表示用 window）。 */
 function pagePrep() {
   const state = (window.__fpsState = window.__fpsState || {});
   state.scrollX = window.scrollX;
@@ -55,81 +56,143 @@ function pagePrep() {
   state.prevBehavior = document.documentElement.style.scrollBehavior;
   state.hidden = [];
 
+  // 隐藏滚动条 + 关掉平滑滚动（平滑滚动会让「滚到某位置再等」变得不可控）
   const style = document.createElement("style");
   style.setAttribute("data-fps-style", "scrollbar");
   style.textContent =
     "html,body{scrollbar-width:none !important}" +
     "html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !important}";
   document.documentElement.appendChild(style);
-
   document.documentElement.style.scrollBehavior = "auto";
-  state.hidden = [];
 
-  return { prepared: true };
+  const de = document.documentElement;
+  const winDelta = de.scrollHeight - de.clientHeight;
+  let scroller = null;
+
+  if (winDelta <= 40) {
+    // window 滚不动 → 找内部滚动容器
+    let best = null;
+    let checked = 0;
+    for (const node of document.querySelectorAll("*")) {
+      if (checked++ > 4000) break;
+      if (node === de || node === document.body) continue;
+      let cs;
+      try {
+        cs = getComputedStyle(node);
+      } catch {
+        continue;
+      }
+      if (!/(auto|scroll|overlay|hidden)/.test(cs.overflowY)) continue;
+      const delta = node.scrollHeight - node.clientHeight;
+      if (delta < 80) continue;
+      if (!best || delta > best.delta) best = { node, delta };
+    }
+    scroller = best ? best.node : null;
+  }
+
+  state.scroller = scroller;
+  if (scroller) {
+    // 记住原始 scrollTop，结束时还原
+    state.prevScrollerTop = scroller.scrollTop;
+    scroller.setAttribute("data-fps-scroller", "1");
+  }
+  state.prevScrollTop = document.scrollingElement ? document.scrollingElement.scrollTop : window.scrollY;
+
+  // 注意：注入函数不能调用 SW 作用域里的其它函数（会被单独序列化执行），
+  // 所以这里把测量逻辑内联一份。
+  if (scroller) {
+    const rect = scroller.getBoundingClientRect();
+    return {
+      mode: "element",
+      contentH: scroller.scrollHeight,
+      viewH: scroller.clientHeight,
+      viewW: scroller.clientWidth,
+      scrollTop: scroller.scrollTop,
+      rect: {
+        top: Math.max(0, rect.top),
+        left: Math.max(0, rect.left),
+        width: rect.width,
+        height: rect.height,
+      },
+    };
+  }
+  const bodyEl = document.body || {};
+  const contentH = Math.max(de.scrollHeight, bodyEl.scrollHeight || 0, window.innerHeight);
+  return {
+    mode: "window",
+    contentH,
+    viewH: window.innerHeight,
+    viewW: window.innerWidth,
+    scrollTop: window.scrollY,
+    rect: { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight },
+  };
 }
 
-/** 隐藏 fixed/sticky 顶栏 —— 只在截完第一屏后调用，
- *  这样首屏保留真实导航栏，后续屏又不会每屏重复出现。 */
-function hideFixedElements() {
-  const state = (window.__fpsState = window.__fpsState || { hidden: [] });
-  if (state.hidden && state.hidden.length) return state.hidden.length;
-  state.hidden = [];
+/** 量当前滚动容器（内容高度 / 可见高度 / 在视口中的位置 / 当前位置） */
+function measureScroller() {
+  const state = window.__fpsState || {};
+  const el = state.scroller;
+  const de = document.documentElement;
 
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const candidates = document.body ? document.body.querySelectorAll("*") : [];
-  for (const el of candidates) {
-    if (state.hidden.length >= 24) break;
-    if (el === document.documentElement || el === document.body) continue;
-    const cs = getComputedStyle(el);
-    if (cs.position !== "fixed" && cs.position !== "sticky") continue;
-    if (cs.display === "none" || cs.visibility === "hidden") continue;
+  if (el) {
     const rect = el.getBoundingClientRect();
-    if (rect.width < 8 || rect.height < 8) continue;
-    if (rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw) continue;
-    // 只处理「像顶栏/工具条」的：满宽，或较矮的悬浮条
-    const wide = rect.width >= vw * 0.7;
-    const barLike = rect.height <= 160;
-    if (!wide && !barLike) continue;
-    el.setAttribute("data-fps-hidden", "1");
-    state.hidden.push(el);
+    return {
+      mode: "element",
+      contentH: el.scrollHeight,
+      viewH: el.clientHeight,
+      viewW: el.clientWidth,
+      scrollTop: el.scrollTop,
+      rect: {
+        top: Math.max(0, rect.top),
+        left: Math.max(0, rect.left),
+        width: rect.width,
+        height: rect.height,
+      },
+      pageH: el.scrollHeight,
+      vh: el.clientHeight,
+      vw: el.clientWidth,
+      title: document.title,
+    };
   }
 
-  if (state.hidden.length) {
-    const hideStyle = document.createElement("style");
-    hideStyle.setAttribute("data-fps-style", "hide");
-    hideStyle.textContent = "[data-fps-hidden]{visibility:hidden !important}";
-    document.documentElement.appendChild(hideStyle);
-  }
-  return state.hidden.length;
+  const body = document.body || {};
+  const contentH = Math.max(de.scrollHeight, body.scrollHeight || 0, window.innerHeight);
+  return {
+    mode: "window",
+    contentH,
+    viewH: window.innerHeight,
+    viewW: window.innerWidth,
+    scrollTop: window.scrollY,
+    rect: { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight },
+    pageH: contentH,
+    vh: window.innerHeight,
+    vw: window.innerWidth,
+    title: document.title,
+  };
 }
 
-function pageRestore() {
-  const state = window.__fpsState;
-  document.querySelectorAll("[data-fps-style]").forEach((node) => node.remove());
-  document.querySelectorAll("[data-fps-hidden]").forEach((el) => el.removeAttribute("data-fps-hidden"));
-  if (state) {
-    document.documentElement.style.scrollBehavior = state.prevBehavior || "";
-    window.scrollTo(state.scrollX || 0, state.scrollY || 0);
+function scrollScroller(y) {
+  const state = window.__fpsState || {};
+  const el = state.scroller;
+  if (el) {
+    el.scrollTop = y;
+    return el.scrollTop;
   }
-  window.__fpsState = null;
-  document.querySelectorAll("[data-fps-pill]").forEach((node) => node.remove());
-  return true;
-}
-
-function scrollToY(y) {
-  window.scrollTo({ top: y, left: 0, behavior: "instant" });
+  window.scrollTo(0, y);
   return window.scrollY;
 }
 
 /** 等滚动落定并让合成器画出新的一帧 */
 function waitSettled(targetY) {
   return new Promise((resolve) => {
+    const state = window.__fpsState || {};
+    const el = state.scroller;
     const started = performance.now();
+    const position = () => (el ? el.scrollTop : window.scrollY);
     const check = () => {
-      const arrived = Math.abs(window.scrollY - targetY) < 1;
+      const arrived = Math.abs(position() - targetY) < 2;
       if (arrived || performance.now() - started > 600) {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY)));
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(position())));
         return;
       }
       requestAnimationFrame(check);
@@ -175,8 +238,114 @@ function setPillVisible(visible) {
   });
 }
 
-function regionRect() {
-  return window.__fpsRegionResult || null;
+/** 隐藏 fixed/sticky 顶栏 —— 只在截完第一屏后调用，
+ *  这样首屏保留真实导航栏，后续屏又不会每屏重复出现。 */
+function hideFixedElements() {
+  const state = (window.__fpsState = window.__fpsState || {});
+  state.hidden = state.hidden || [];
+  if (state.hidden.length) return state.hidden.length;
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const candidates = document.body ? document.body.querySelectorAll("*") : [];
+  for (const el of candidates) {
+    if (state.hidden.length >= 24) break;
+    if (el === document.documentElement || el === document.body) continue;
+    const cs = getComputedStyle(el);
+    if (cs.position !== "fixed" && cs.position !== "sticky") continue;
+    if (cs.display === "none" || cs.visibility === "hidden") continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 8 || rect.height < 8) continue;
+    if (rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw) continue;
+    const wide = rect.width >= vw * 0.7;
+    const barLike = rect.height <= 160;
+    if (!wide && !barLike) continue;
+    el.setAttribute("data-fps-hidden", "1");
+    state.hidden.push(el);
+  }
+
+  if (state.hidden.length) {
+    const hideStyle = document.createElement("style");
+    hideStyle.setAttribute("data-fps-style", "hide");
+    hideStyle.textContent = "[data-fps-hidden]{visibility:hidden !important}";
+    document.documentElement.appendChild(hideStyle);
+  }
+  return state.hidden.length;
+}
+
+/** 只读探测滚动能力（供弹窗预检），不注入任何样式、不改变滚动位置 */
+function probeScrollable() {
+  const de = document.documentElement;
+  const body = document.body || {};
+  const winContentH = Math.max(de.scrollHeight, body.scrollHeight || 0, window.innerHeight);
+
+  if (winContentH - window.innerHeight > 40) {
+    return {
+      mode: "window",
+      contentH: winContentH,
+      viewH: window.innerHeight,
+      viewW: window.innerWidth,
+      tight: false,
+    };
+  }
+
+  let best = null;
+  let checked = 0;
+  for (const node of document.querySelectorAll("*")) {
+    if (checked++ > 4000) break;
+    if (node === de || node === document.body) continue;
+    let cs;
+    try {
+      cs = getComputedStyle(node);
+    } catch {
+      continue;
+    }
+    if (!/(auto|scroll|overlay|hidden)/.test(cs.overflowY)) continue;
+    const delta = node.scrollHeight - node.clientHeight;
+    if (delta < 80) continue;
+    if (!best || delta > best.delta) best = { delta, node };
+  }
+
+  if (best) {
+    return {
+      mode: "element",
+      contentH: best.node.scrollHeight,
+      viewH: best.node.clientHeight,
+      viewW: best.node.clientWidth,
+      tight: best.node.scrollHeight - best.node.clientHeight <= 40,
+    };
+  }
+
+  return {
+    mode: "none",
+    contentH: winContentH,
+    viewH: window.innerHeight,
+    viewW: window.innerWidth,
+    tight: true,
+  };
+}
+
+function pageRestore() {
+  const state = window.__fpsState;
+  document.querySelectorAll("[data-fps-style]").forEach((node) => node.remove());
+  document.querySelectorAll("[data-fps-hidden]").forEach((el) => el.removeAttribute("data-fps-hidden"));
+
+  if (state) {
+    document.documentElement.style.scrollBehavior = state.prevBehavior || "";
+    if (state.scroller && typeof state.prevScrollerTop === "number") {
+      state.scroller.scrollTop = state.prevScrollerTop;
+      state.scroller.removeAttribute("data-fps-scroller");
+    }
+    if (typeof state.prevScrollTop === "number") {
+      // 用 instant 恢复，避免动效
+      document.documentElement.style.scrollBehavior = "auto";
+      window.scrollTo(0, state.prevScrollTop);
+      document.documentElement.style.scrollBehavior = state.prevBehavior || "";
+    }
+  }
+  window.__fpsState = null;
+  document.querySelectorAll("[data-fps-pill]").forEach((node) => node.remove());
+  return true;
 }
 
 /* ──────────────────────────── 截图与拼接（SW 侧） ──────────────────────────── */
@@ -206,16 +375,16 @@ async function captureVisible(windowId) {
   return chrome.tabs.captureVisibleTab(windowId, { format: "png" });
 }
 
-/** 按视口高度规划每次滚动的 y，最后一屏贴底，避免留白 */
-function planPositions(pageH, vh) {
-  if (pageH <= vh) return [0];
+/** 按可见高度规划每次滚动的 y，最后一屏贴底，避免留白 */
+function planPositions(contentH, viewH) {
+  if (contentH <= viewH) return [0];
   const out = [];
   let y = 0;
-  while (y + vh < pageH) {
+  while (y + viewH < contentH) {
     out.push(y);
-    y += vh;
+    y += viewH;
   }
-  const last = pageH - vh;
+  const last = contentH - viewH;
   if (out[out.length - 1] !== last) out.push(last);
   return out;
 }
@@ -235,17 +404,26 @@ function bufferToBase64(buffer) {
   return btoa(binary);
 }
 
-/** 把逐屏截图拼成一整张；超长/超面积时自动降低采样比例 */
+/** 把逐屏截图拼成一整张；超长/超面积时自动降低采样比例。
+ *  frames[i] = { y, dataUrl }；metrics 来自 measureScroller()（含可见区矩形）。 */
 async function stitch(frames, metrics) {
-  const cssW = metrics.vw;
-  const cssH = Math.max(metrics.pageH, metrics.vh);
+  const viewW = metrics.viewW;
+  const viewH = metrics.viewH;
+  const contentH = Math.max(metrics.contentH, viewH);
+  const rect = metrics.rect || { top: 0, left: 0, width: viewW, height: viewH };
 
-  let scale = metrics.dpr || 1;
-  scale = Math.min(scale, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (cssW * cssH)));
+  let scale = 1;
+  // 先按第一帧求「位图像素 / CSS 像素」的真实比例，不假设等于 DPR（SW 里也没有 window）
+  if (frames.length) {
+    const first = await dataUrlToBitmap(frames[0].dataUrl);
+    if (first.width && metrics.viewW) scale = first.width / metrics.viewW;
+    first.close?.();
+  }
+  scale = Math.min(scale, MAX_CANVAS_DIM / contentH, Math.sqrt(MAX_CANVAS_AREA / (viewW * contentH)));
   scale = Math.max(scale, 0.05);
 
-  const width = Math.max(1, Math.round(cssW * scale));
-  const height = Math.max(1, Math.round(cssH * scale));
+  const width = Math.max(1, Math.round(viewW * scale));
+  const height = Math.max(1, Math.round(contentH * scale));
 
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext("2d");
@@ -254,17 +432,23 @@ async function stitch(frames, metrics) {
 
   for (const frame of frames) {
     const bitmap = await dataUrlToBitmap(frame.dataUrl);
-    const frameScale = bitmap.width / cssW; // 实际截图比例（通常等于 dpr）
+    const frameScale = bitmap.width / viewW; // 实际截图比例
     const k = scale / frameScale;
-    const dy = Math.round(frame.y * scale);
-    const dw = Math.round(bitmap.width * k);
-    const dh = Math.round(bitmap.height * k);
 
-    // 最后一屏可能超出画布底部，按需裁掉
+    // 只取滚动容器实际可见的那块（内部滚动容器可能不占满视口）
+    const sx = Math.round(rect.left * frameScale);
+    const sy = Math.round(rect.top * frameScale);
+    const sw = Math.round(Math.min(rect.width, viewW - rect.left) * frameScale);
+    const sh = Math.round(Math.min(rect.height, viewH - rect.top) * frameScale);
+
+    const dy = Math.round(frame.y * scale);
+    const dw = Math.round(sw * k);
+    const dh = Math.round(sh * k);
     const visibleDh = Math.min(dh, height - dy);
-    if (visibleDh > 0) {
+
+    if (sw > 0 && sh > 0 && visibleDh > 0) {
       const sourceDh = Math.round(visibleDh / k);
-      ctx.drawImage(bitmap, 0, 0, bitmap.width, sourceDh, 0, dy, dw, visibleDh);
+      ctx.drawImage(bitmap, sx, sy, sw, Math.min(sh, sourceDh), 0, dy, dw, visibleDh);
     }
     bitmap.close?.();
   }
@@ -288,16 +472,16 @@ function newSessionId() {
   return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** 懒加载：先快速滚到底再回顶部，让 IntersectionObserver 有機會触发 */
+/** 预滚动：先快速滚到底再回顶部，让懒加载 / IntersectionObserver 有機會触发 */
 async function preScroll(tabId, metrics) {
-  const step = Math.max(200, Math.round(metrics.vh * 1.2));
-  const steps = Math.min(40, Math.ceil(metrics.pageH / step));
+  const step = Math.max(200, Math.round(metrics.viewH * 1.2));
+  const steps = Math.min(40, Math.ceil(metrics.contentH / step));
   for (let i = 1; i <= steps; i++) {
-    await run(tabId, scrollToY, [Math.min(metrics.pageH, i * step)]);
-    await sleep(120);
+    await run(tabId, scrollScroller, [Math.min(metrics.contentH, i * step)]);
+    await sleep(110);
   }
-  await run(tabId, scrollToY, [0]);
-  await sleep(240);
+  await run(tabId, scrollScroller, [0]);
+  await sleep(220);
 }
 
 /* ────────────────────────────────── 主流程 ────────────────────────────────── */
@@ -309,41 +493,72 @@ async function captureFullPage(tabId, options = {}) {
   if (!metrics || !metrics.pageH) throw new Error("无法读取页面尺寸");
 
   await run(tabId, showPill, ["准备截屏…"]);
-  await run(tabId, pagePrep);
+  const scrollerInfo = await run(tabId, pagePrep);
+  if (!scrollerInfo) throw new Error("页面准备失败");
 
   try {
     if (options.lazyPrep !== false) {
       await run(tabId, showPill, ["滚动加载懒加载内容…"]);
-      await preScroll(tabId, metrics);
+      await preScroll(tabId, scrollerInfo);
     }
 
-    const fresh = await run(tabId, pageMetrics);
-    const positions = planPositions(fresh.pageH, fresh.vh);
+    const fresh = await run(tabId, measureScroller);
+    if (!fresh || !fresh.contentH) throw new Error("无法测量滚动区域");
+
+    const hideFixed = options.hideFixed !== false;
+    const positions = planPositions(fresh.contentH, fresh.viewH);
     if (positions.length > MAX_FRAMES) {
       throw new Error(`页面太长（约 ${positions.length} 屏，上限 ${MAX_FRAMES} 屏），建议改用框选截图`);
     }
 
-    const hideFixed = options.hideFixed !== false;
     const frames = [];
+    let contentH = fresh.contentH;
+
     for (let i = 0; i < positions.length; i++) {
       const y = positions[i];
       await run(tabId, showPill, [
         `截取中 ${i + 1}/${positions.length}${hideFixed && i > 0 ? " · 固定顶栏已隐藏" : ""}`,
       ]);
-      await run(tabId, scrollToY, [y]);
-      await run(tabId, waitSettled, [y]);
+
+      const before = (await run(tabId, measureScroller)).scrollTop;
+      const actualY = await run(tabId, scrollScroller, [y]);
+      await run(tabId, waitSettled, [actualY]);
+
+      if (i > 0 && typeof before === "number" && Math.abs(actualY - before) < 2) {
+        // 滚不动了：内部虚拟滚动 / 内容被完全覆盖，继续截只会得到重复画面
+        throw new Error("页面无法继续滚动（可能是内部虚拟滚动容器），建议改用「框选区域」分段截取");
+      }
+
       await run(tabId, setPillVisible, [false]);
-      frames.push({ y, dataUrl: await captureVisible(tab.windowId) });
+      frames.push({ y: actualY, dataUrl: await captureVisible(tab.windowId) });
       await run(tabId, setPillVisible, [true]);
 
       // 首屏截完再隐藏顶栏：既保留真实导航栏，又避免后续每屏重复
       if (hideFixed && i === 0 && positions.length > 1) {
         await run(tabId, hideFixedElements);
       }
+
+      // 滚动过程中内容变长（无限加载 / 图片撑开）→ 追加新的截取位置
+      if (i === positions.length - 1) {
+        const now = await run(tabId, measureScroller);
+        if (now && now.contentH > contentH + 40) {
+          contentH = now.contentH;
+          const lastY = positions[positions.length - 1];
+          const oldLength = positions.length;
+          for (let ny = lastY + fresh.viewH; ny + fresh.viewH <= contentH; ny += fresh.viewH) {
+            if (positions.length >= MAX_FRAMES) break;
+            positions.push(ny);
+          }
+          if (positions.length > oldLength) {
+            const tail = contentH - fresh.viewH;
+            if (positions[positions.length - 1] !== tail && positions.length < MAX_FRAMES) positions.push(tail);
+          }
+        }
+      }
     }
 
     await run(tabId, showPill, ["正在拼接…"]);
-    const stitched = await stitch(frames, fresh);
+    const stitched = await stitch(frames, { ...fresh, contentH });
 
     return rememberSession({
       id: newSessionId(),
@@ -353,8 +568,9 @@ async function captureFullPage(tabId, options = {}) {
       height: stitched.height,
       bytes: stitched.bytes,
       frames: frames.length,
-      cssWidth: fresh.vw,
-      cssHeight: fresh.pageH,
+      cssWidth: fresh.viewW,
+      cssHeight: contentH,
+      scrollMode: fresh.mode,
       title: tab.title || fresh.title || "",
       url: tab.url || "",
       mode: "full",
@@ -381,8 +597,8 @@ async function captureViewport(tabId) {
     height: bitmap.height,
     bytes,
     frames: 1,
-    cssWidth: metrics ? metrics.vw : bitmap.width,
-    cssHeight: metrics ? metrics.vh : bitmap.height,
+    cssWidth: Math.round(metrics.vw) || bitmap.width,
+    cssHeight: Math.round(metrics.vh) || bitmap.height,
     title: tab.title || "",
     url: tab.url || "",
     mode: "viewport",
@@ -502,16 +718,14 @@ chrome.runtime.onConnect.addListener((port) => {
       title: session.title,
       url: session.url,
       mode: session.mode,
+      scrollMode: session.scrollMode,
     });
 
     for (let i = 0; i < session.base64.length; i += CHUNK_SIZE) {
-      const slice = session.base64.slice(i, i + CHUNK_SIZE);
-      await new Promise((resolve) => {
-        port.postMessage({ type: "chunk", data: slice });
-        // 用 microtask 让出事件循环，避免一次灌满消息队列
-        setTimeout(resolve, 0);
-      });
       if (closed) return;
+      port.postMessage({ type: "chunk", data: session.base64.slice(i, i + CHUNK_SIZE) });
+      // 让出事件循环，避免一次灌满消息队列
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
     port.postMessage({ type: "done" });
   });
@@ -545,6 +759,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } catch {
           /* tab 可能已关闭 */
         }
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === "PREFLIGHT") {
+    (async () => {
+      try {
+        const probe = await run(message.tabId, probeScrollable);
+        sendResponse({ ok: true, probe: probe || null });
+      } catch (error) {
+        sendResponse({ ok: false, error: String((error && error.message) || error) });
       }
     })();
     return true;
@@ -591,3 +817,4 @@ globalThis.captureFullPage = captureFullPage;
 globalThis.captureViewport = captureViewport;
 globalThis.captureRegion = captureRegion;
 globalThis.SESSIONS = SESSIONS;
+globalThis.planPositions = planPositions;
