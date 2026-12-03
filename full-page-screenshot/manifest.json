@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "整页截屏",
-  "version": "1.2.0",
-  "description": "整页截屏：打印管线导出矢量 PDF（最快）、内核渲染 PNG、滚动拼接兜底；支持可见区域与框选。",
+  "version": "2.0.0",
+  "description": "一键把超长网页输出成一整张高清长图（内核一次成型，无接缝、无重复浮层），也可导出整页 PDF。",
   "action": {
     "default_title": "整页截屏",
     "default_popup": "popup.html",
@@ -26,9 +26,7 @@
     "activeTab",
     "scripting",
     "storage",
-    "clipboardWrite"
-  ],
-  "optional_permissions": [
+    "clipboardWrite",
     "debugger"
   ]
 }

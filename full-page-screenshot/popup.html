@@ -16,41 +16,47 @@
         </span>
         <div class="titles">
           <h1>整页截屏</h1>
-          <p id="pageTitle">长网页一屏搞定</p>
+          <p id="pageTitle">一页搞定，不拼接</p>
         </div>
       </div>
     </header>
 
     <div class="actions">
       <button id="fullBtn" class="primary" type="button">
-        <span class="label">整页截取</span>
-        <span class="sub" id="fullSub">自动滚动拼接</span>
+        <span class="label">截取整页</span>
+        <span class="sub" id="fullSub">内核一次成型</span>
       </button>
     </div>
 
     <div class="row">
-      <button id="pdfBtn" class="btn highlight" type="button">导出 PDF</button>
       <button id="viewportBtn" class="btn" type="button">可见区域</button>
       <button id="regionBtn" class="btn" type="button">框选区域</button>
+      <button id="pdfBtn" class="btn" type="button">导出 PDF</button>
     </div>
 
-    <label class="option">
-      <input id="kernelToggle" type="checkbox" />
-      <span>
-        高保真模式（内核渲染）<em id="kernelState" class="state">需授权</em>
-        <small>用浏览器内核直接渲染整页：无缝、更快；不适用于内部滚动容器的页面</small>
-      </span>
-    </label>
+    <div class="options">
+      <label class="option">
+        <span class="opt-label">清晰度</span>
+        <select id="quality">
+          <option value="1">1x（原尺寸）</option>
+          <option value="2" selected>2x（推荐，文字清晰）</option>
+          <option value="3">3x（超清，文件较大）</option>
+        </select>
+      </label>
 
-    <label class="option">
-      <input id="hideFixed" type="checkbox" checked />
-      <span>隐藏固定/吸顶元素（拼接模式下避免每屏重复出现顶栏）</span>
-    </label>
+      <label class="option">
+        <input id="hideFixed" type="checkbox" checked />
+        <span>
+          隐藏固定浮层（对话框 / 吸顶导航 / 悬浮按钮）
+          <small>整页只渲染一次，隐藏后不会遮挡正文；关掉则保留页面原样</small>
+        </span>
+      </label>
+    </div>
 
-    <div id="status" class="status">点击「整页截取」后本面板会自动关闭。</div>
+    <div id="status" class="status">点击「截取整页」后本面板会自动关闭。</div>
 
     <footer class="foot">
-      <span id="hint">截图完成后会在新标签页打开预览，可保存或复制。</span>
+      <span>输出为一张完整长图，完成后在新标签页预览，可保存 / 复制。</span>
     </footer>
 
     <script src="popup.js"></script>

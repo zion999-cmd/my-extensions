@@ -88,7 +88,7 @@ function finish() {
     for (const id of ["saveBtn", "saveJpgBtn", "copyBtn", "zoomBtn"]) $(id).disabled = false;
     const meta = state.meta;
     const how =
-      meta.scrollMode === "kernel"
+      meta.mode === "full" ? (meta.blocks > 1 ? `${meta.blocks} 块一次成型` : "一次成型") : meta.scrollMode === "kernel"
         ? "内核渲染"
         : meta.mode === "region"
           ? "框选"
@@ -99,11 +99,19 @@ function finish() {
               : "单屏";
     $("meta").textContent = [
       `${meta.width} × ${meta.height} px`,
+      meta.quality ? `${meta.quality.toFixed(2).replace(/0$/, "")}x` : "",
       how,
       formatBytes(meta.bytes),
     ]
       .filter(Boolean)
       .join(" · ");
+
+    if (meta.qualityRequested && meta.quality && meta.quality < meta.qualityRequested - 0.001) {
+      showToast(
+        `页面很长，清晰度已从 ${meta.qualityRequested}x 自动降到 ${meta.quality}x（控制体积）。需要矢量清晰可用「导出 PDF」。`,
+        "error",
+      );
+    }
 
     if (meta.fallbackReason) {
       showToast(`已回退到滚动拼接：${meta.fallbackReason}`, "error");

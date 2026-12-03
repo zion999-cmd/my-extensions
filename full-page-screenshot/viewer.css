@@ -126,6 +126,7 @@ button[disabled] {
 
 .stage img {
   max-width: 100%;
+  min-width: 0; /* flex 子项默认 min-width:auto 会让图片撑破容器 */
   height: auto;
   border-radius: 6px;
   box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
