@@ -9,6 +9,7 @@
 | --- | --- | --- | --- |
 | 页面二维码识别 | [`page-qr-scanner/`](page-qr-scanner/) | 扫描网页上的二维码：页面图片 / 画布 / 跨域 CDN 图 / 深度扫描 iframe 与背景图 / 页面内框选区域识别 | `activeTab`、`scripting`（跨域解码需可选授权 `<all_urls>`） |
 | TOTP 验证码生成器 | [`totp-authenticator/`](totp-authenticator/) | 本地多账号两步验证码：otpauth 链接 / 手输密钥 / 二维码截图导入，常驻倒计时刷新，TOTP 与 HOTP，备份导入导出 | `storage`、`clipboardWrite` |
+| 整页截屏 | [`full-page-screenshot/`](full-page-screenshot/) | 滚动拼接截取超长网页整页截图，也支持可见区域与框选区域；预览页可保存 PNG/JPG 或复制图片 | `activeTab`、`scripting`、`storage`、`clipboardWrite` |
 
 > 新扩展请追加到上表，并在目录内自带一份 `README.md`（安装、用法、权限、限制）。
 

@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "整页截屏",
+  "version": "1.0.0",
+  "description": "滚动拼接截取超长网页的整页截图，也支持可见区域与框选区域，可保存 PNG/JPEG 或直接复制到剪贴板。",
+  "action": {
+    "default_title": "整页截屏",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["activeTab", "scripting", "storage", "clipboardWrite"]
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+            <path d="M7 21.5h10M12 19v2.5" />
+            <path d="M6.5 9.5h5M6.5 12.5h3.5" />
+          </svg>
+        </span>
+        <div class="titles">
+          <h1>整页截屏</h1>
+          <p id="pageTitle">长网页一屏搞定</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="actions">
+      <button id="fullBtn" class="primary" type="button">
+        <span class="label">整页截取</span>
+        <span class="sub">自动滚动拼接</span>
+      </button>
+    </div>
+
+    <div class="row">
+      <button id="viewportBtn" class="btn" type="button">可见区域</button>
+      <button id="regionBtn" class="btn" type="button">框选区域</button>
+    </div>
+
+    <label class="option">
+      <input id="hideFixed" type="checkbox" checked />
+      <span>隐藏固定/吸顶元素（避免每屏重复出现顶栏）</span>
+    </label>
+
+    <div id="status" class="status">点击「整页截取」后本面板会自动关闭。</div>
+
+    <footer class="foot">
+      <span id="hint">截图完成后会在新标签页打开预览，可保存或复制。</span>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
