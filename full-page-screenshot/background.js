@@ -643,7 +643,7 @@ async function captureFullPage(tabId, options = {}) {
     const extent = await run(tabId, contentExtent).catch(() => 0);
     let captureH = cssH;
     let skipped = 0;
-    if (extent > 0 && cssH - extent > 300) {
+    if (extent > 0 && cssH - extent > 1000) {
       captureH = Math.min(cssH, extent + 24);
       skipped = cssH - captureH;
     }
@@ -847,7 +847,6 @@ async function capturePdf(tabId, options = {}) {
 async function captureViewport(tabId, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = 1; // 与整页截图一致：1:1，不放
 
   let attached = false;
   try {
@@ -860,7 +859,7 @@ async function captureViewport(tabId, options = {}) {
       y: Math.round(vv.pageY - (metrics.cssLayoutViewport?.pageY ?? 0)),
       width: Math.ceil(vv.clientWidth),
       height: Math.ceil(vv.clientHeight),
-      scale: quality,
+      scale: 1, // 恒 1:1，不做任何放大
     };
     const shot = await debuggerSend(tabId, "Page.captureScreenshot", {
       format: "png",
@@ -877,7 +876,7 @@ async function captureViewport(tabId, options = {}) {
       height: bitmap.height,
       bytes: Math.round((shot.data.length * 3) / 4),
       blocks: 1,
-      quality,
+      quality: 1,
       cssWidth: clip.width,
       cssHeight: clip.height,
       title: tab.title || "",
@@ -893,7 +892,6 @@ async function captureViewport(tabId, options = {}) {
 async function captureRegion(tabId, rect, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = 1;
 
   let attached = false;
   try {
@@ -910,7 +908,7 @@ async function captureRegion(tabId, rect, options = {}) {
         y: Math.round((layout.pageY || 0) + rect.y),
         width: Math.max(1, Math.round(rect.width)),
         height: Math.max(1, Math.round(rect.height)),
-        scale: quality,
+        scale: 1, // 恒 1:1，不做任何放大
       },
     });
     const bitmap = await dataUrlToBitmap(`data:image/png;base64,${shot.data}`);
@@ -922,7 +920,7 @@ async function captureRegion(tabId, rect, options = {}) {
       height: bitmap.height,
       bytes: Math.round((shot.data.length * 3) / 4),
       blocks: 1,
-      quality,
+      quality: 1,
       cssWidth: rect.width,
       cssHeight: rect.height,
       title: tab.title || "",
