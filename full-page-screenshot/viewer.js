@@ -121,6 +121,21 @@ function finish() {
       showToast(`已回退到滚动拼接：${meta.fallbackReason}`, "error");
     }
 
+    if (meta.diag) {
+      const d = meta.diag;
+      const box = $("diag");
+      if (box) {
+        box.hidden = false;
+        box.textContent =
+          `v${d.version} · 视口 ${d.innerWidth}×${d.innerHeight} dpr=${d.dpr} · ` +
+          `页面 ${d.cssW}×${d.cssH}（layout ${d.layoutWidth} / scroll ${d.scrollWidth} / 内容右沿 ${d.domRight}）· ` +
+          `输出 ${d.outputW}px 宽`;
+        if (d.outputW !== d.cssW) {
+          box.textContent += " ⚠ 输出宽度 ≠ 页面宽度";
+        }
+      }
+    }
+
     if (meta.trimmed > 300) {
       // 虚拟滚动（聊天窗口 / 信息流）只渲染视口附近的条目，展开容器后底部是大片空白。
       // 我们裁掉了它，但必须说清楚「内容本身就不在页面里」。

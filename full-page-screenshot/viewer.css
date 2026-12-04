@@ -211,3 +211,10 @@ button[disabled] {
   font-size: 12.5px;
   line-height: 1.6;
 }
+
+.diag {
+  margin: 8px 20px 0;
+  font: 11.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #6b7280;
+  word-break: break-all;
+}

@@ -159,6 +159,12 @@ function bindEvents() {
   }
 
   $("pageTitle").textContent = tab.title || tab.url || "";
+  try {
+    const v = chrome.runtime.getManifest().version;
+    document.querySelector("h1").textContent = `整页截屏 · v${v}`;
+  } catch {
+    /* 忽略 */
+  }
 
   if (isBlockedPage(tab.url)) {
     setStatus("此页面不允许截取（浏览器内部页面 / 扩展商店）。", "error");

@@ -129,7 +129,9 @@ function pagePrepare(options) {
       } catch {
         continue;
       }
-      if (!/(auto|scroll|overlay)/.test(cs.overflowY)) continue;
+      // auto/scroll/overlay 会真的滚动；hidden 则是「内容被裁掉」，
+      // app shell 常把长内容塞进 overflow:hidden 的容器里，同样需要展开。
+      if (!/(auto|scroll|overlay|hidden)/.test(cs.overflowY)) continue;
       if (node.scrollHeight - node.clientHeight < 40) continue;
       scrollers.push(node);
     }
@@ -221,6 +223,16 @@ function pagePrepare(options) {
       if (cs.display === "none" || cs.visibility === "hidden") continue;
       const rect = el.getBoundingClientRect();
       if (rect.width < 4 || rect.height < 4) continue;
+
+      /* 关键防误伤：app shell（position:fixed; inset:0）不是「浮层」，它是页面本体。
+       * 早期版本把它一起隐藏了，结果截出来是一张全白的图。 */
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const coversWidth = Math.min(rect.width, vw) >= vw * 0.9;
+      const coversHeight = Math.min(rect.height, vh) >= vh * 0.55;
+      const bigArea = Math.min(rect.width, vw) * Math.min(rect.height, vh) >= vw * vh * 0.5;
+      if (bigArea || (coversWidth && coversHeight)) continue;
+
       el.setAttribute("data-fps-hidden", "1");
       hidden += 1;
       if (hidden <= 200) hideRules.push(el);
@@ -330,6 +342,36 @@ function contentExtent() {
     const rect = el.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) continue;
     if (rect.bottom + top > max) max = rect.bottom + top;
+  }
+  return Math.ceil(max);
+}
+
+/** 页面里「真实内容」的右沿（文档坐标）。
+ *  app shell 用 overflow:hidden 裁剪时，`cssContentSize.width` / `scrollWidth`
+ *  都可能只等于视口宽，横向溢出的内容会被误裁 → 用它兜底。 */
+function contentRight() {
+  const left = window.scrollX;
+  let max = 0;
+  const nodes = document.querySelectorAll("body *");
+  let checked = 0;
+  for (const el of nodes) {
+    if (checked++ > 6000) break;
+    const tag = el.tagName;
+    const isLeafText = el.childElementCount === 0 && (el.textContent || "").trim().length > 0;
+    const isMedia =
+      tag === "IMG" || tag === "VIDEO" || tag === "CANVAS" || tag === "SVG" || tag === "PICTURE";
+    if (!isLeafText && !isMedia) continue;
+    let cs;
+    try {
+      cs = getComputedStyle(el);
+    } catch {
+      continue;
+    }
+    if (cs.display === "none" || cs.visibility === "hidden") continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) continue;
+    const right = rect.right + left;
+    if (right > max) max = right;
   }
   return Math.ceil(max);
 }
@@ -623,8 +665,16 @@ async function captureFullPage(tabId, options = {}) {
 
     const metrics = await debuggerSend(tabId, "Page.getLayoutMetrics");
     const css = metrics.cssContentSize || metrics.contentSize;
-    // 取整页宽度与横向溢出的较大值（宽表格 / 固定宽布局常见）
-    const cssW = Math.max(1, Math.ceil(css.width), Math.ceil(prep.contentW || 0));
+    /* 宽度取三者最大：layoutMetrics、scrollWidth、DOM 里真实内容的右沿。
+     * 第三项是必要的：app shell（overflow:hidden 的 fixed 外壳）会把横向溢出
+     * 从 scrollWidth 里裁掉，前两项都只等于视口宽，结果就是「只截到一半」。 */
+    const domRight = await run(tabId, contentRight).catch(() => 0);
+    const cssW = Math.max(
+      1,
+      Math.ceil(css.width),
+      Math.ceil(prep.contentW || 0),
+      Math.ceil(domRight || 0),
+    );
     const cssH = Math.max(1, Math.ceil(css.height));
 
     /* 输出像素 = 页面 CSS 像素，**永远 1:1，绝不放**。
@@ -723,6 +773,18 @@ async function captureFullPage(tabId, options = {}) {
       qualityRequested: requested,
       qualityReduced,
       trimmed,
+      diag: {
+        version: chrome.runtime.getManifest().version,
+        innerWidth: prep.vw || 0,
+        innerHeight: prep.vh || 0,
+        dpr: probe.dpr || 1,
+        layoutWidth: Math.ceil(css.width),
+        scrollWidth: Math.ceil(prep.contentW || 0),
+        domRight: Math.ceil(domRight || 0),
+        cssW,
+        cssH,
+        outputW: width,
+      },
       format: options.format === "jpeg" ? "jpeg" : "png",
       jpegQuality: Math.min(1, Math.max(0.3, Number(options.jpegQuality) || 0.92)),
       cssWidth: cssW,
@@ -770,8 +832,16 @@ async function capturePdf(tabId, options = {}) {
 
     const metrics = await debuggerSend(tabId, "Page.getLayoutMetrics");
     const css = metrics.cssContentSize || metrics.contentSize;
-    // 取整页宽度与横向溢出的较大值（宽表格 / 固定宽布局常见）
-    const cssW = Math.max(1, Math.ceil(css.width), Math.ceil(prep.contentW || 0));
+    /* 宽度取三者最大：layoutMetrics、scrollWidth、DOM 里真实内容的右沿。
+     * 第三项是必要的：app shell（overflow:hidden 的 fixed 外壳）会把横向溢出
+     * 从 scrollWidth 里裁掉，前两项都只等于视口宽，结果就是「只截到一半」。 */
+    const domRight = await run(tabId, contentRight).catch(() => 0);
+    const cssW = Math.max(
+      1,
+      Math.ceil(css.width),
+      Math.ceil(prep.contentW || 0),
+      Math.ceil(domRight || 0),
+    );
     const cssH = Math.max(1, Math.ceil(css.height));
     const PX_PER_IN = 96;
 
@@ -1004,6 +1074,7 @@ chrome.runtime.onConnect.addListener((port) => {
       hiddenFixed: session.hiddenFixed,
       expanded: session.expanded,
       trimmed: session.trimmed || 0,
+      diag: session.diag || null,
       cssHeight: session.cssHeight,
       pdf: session.pdf || null,
       title: session.title,

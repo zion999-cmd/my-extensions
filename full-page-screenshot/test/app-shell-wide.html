@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>App Shell（横向溢出被 overflow:hidden 藏起来）</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      #shell { position: fixed; inset: 0; display: flex; overflow: hidden; }
+      #side { width: 300px; flex: none; background: #f7f7f8; border-right: 1px solid #e5e5e5; padding: 16px;
+              font: 15px/1.9 -apple-system, "PingFang SC", sans-serif; }
+
+      /* 关键：overflow:hidden + 绝对定位的宽内容。
+         scrollWidth / cssContentSize 都看不到这部分溢出，只有元素 rect 能看到。 */
+      #chat { flex: 1; position: relative; overflow: hidden; min-width: 0; background: #fff; }
+      #layer { position: absolute; top: 0; left: 0; width: 1500px; }
+      .msg { padding: 18px 28px; font: 16px/1.85 -apple-system, "PingFang SC", sans-serif; color: #111; }
+      .msg h2 { font-size: 22px; margin: 8px 0 12px; }
+      .tail { height: 1200px; background: linear-gradient(#fff, #eef4ff); }
+    </style>
+  </head>
+  <body>
+    <div id="shell">
+      <aside id="side">
+        <div><strong>ChatGPT</strong></div>
+        <div>新聊天</div>
+        <div>项目</div>
+        <div>· 步数游戏脑暴</div>
+        <div>· 银翔钢圈厂</div>
+        <div>· 采集软件设计</div>
+      </aside>
+      <main id="chat">
+        <div id="layer">
+          <div class="msg">
+            <p>这个想法有意思，而且我觉得不应该只停留在“步数”上——可以把它映射为行为数据，映射为虚拟世界中有意义的资源。</p>
+            <h2>一、先拿走路这件事发散</h2>
+            <p>同样是走了 10,000 步，可以有完全不同的意义：传统软件只记录数字，而这个系统把数字变成故事。</p>
+            <h2>二、同一份数据，可以拥有多个世界</h2>
+            <p>01. 环球旅行 02. 城市建设 03. 养成系统 —— 这三条路线都在这一行的最右侧结束。</p>
+          </div>
+          <div class="tail"></div>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
