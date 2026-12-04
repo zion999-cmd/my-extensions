@@ -218,3 +218,15 @@ button[disabled] {
   color: #6b7280;
   word-break: break-all;
 }
+
+.warn {
+  margin: 12px 20px -8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: color-mix(in oklab, #ef4444 18%, #0f1115);
+  border: 1px solid color-mix(in oklab, #ef4444 55%, #0f1115);
+  color: #fca5a5;
+  font-size: 12.5px;
+  line-height: 1.6;
+  font-weight: 500;
+}

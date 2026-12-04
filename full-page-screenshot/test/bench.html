@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>基准页 · 坐标标尺 / 连续编号 / END 标记</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: #fff; }
+      #doc { position: relative; width: 1200px; padding-top: 40px; }
+
+      /* 顶部横向标尺：每 100px 一个刻度，颜色唯一 */
+      #xruler { position: absolute; top: 0; left: 0; right: 0; height: 40px; background: #111; }
+      #xruler .tick { position: absolute; top: 0; height: 40px; width: 100px; }
+
+      /* 左侧纵向标尺 */
+      #yruler { position: absolute; left: 0; top: 40px; width: 24px; background: #333; }
+
+      /* 每一个内容行：左绿条 + 右品红条 + 中间色块编号 */
+      .row { position: relative; height: 200px; border-bottom: 1px solid #e5e7eb; }
+      .row .left { position: absolute; left: 0; top: 0; width: 24px; height: 100%; background: rgb(0, 200, 0); }
+      .row .right { position: absolute; right: 0; top: 0; width: 24px; height: 100%; background: rgb(255, 0, 255); }
+      .row .swatch { position: absolute; left: 60px; top: 40px; width: 120px; height: 120px; }
+      .row .label { position: absolute; left: 200px; top: 40px; font: 700 28px/1.2 monospace; color: #111; }
+
+      /* 底部 END 标记：唯一图案 */
+      #end {
+        position: relative;
+        height: 220px;
+        background: repeating-linear-gradient(45deg, #000 0 20px, #ffd400 20px 40px);
+        display: flex; align-items: center; justify-content: center;
+        font: 900 64px/1 monospace; color: #000;
+      }
+      #end span { background: #fff; padding: 12px 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="doc">
+      <div id="xruler"></div>
+      <div id="yruler"></div>
+      <div id="rows"></div>
+      <div id="end"><span>END-OF-PAGE-9182</span></div>
+    </div>
+    <script src="bench.js"></script>
+  </body>
+</html>

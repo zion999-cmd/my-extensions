@@ -85,7 +85,7 @@ function finish() {
     state.assembled = true;
     $("loading").hidden = true;
     image.hidden = false;
-    for (const id of ["saveBtn", "saveJpgBtn", "copyBtn", "zoomBtn"]) $(id).disabled = false;
+    for (const id of ["saveBtn", "saveJpgBtn", "copyBtn", "zoomBtn", "diagBtn"]) $(id).disabled = false;
   applyFormatLabels();
     const meta = state.meta;
     const how =
@@ -133,6 +133,19 @@ function finish() {
         if (d.outputW !== d.cssW) {
           box.textContent += " ⚠ 输出宽度 ≠ 页面宽度";
         }
+      }
+    }
+
+    if (meta.incomplete) {
+      const box = document.getElementById("warn");
+      if (box) {
+        box.hidden = false;
+        box.textContent =
+          `⚠ 本次截图不完整：${meta.incomplete.reason}。` +
+          (meta.coverage
+            ? `已覆盖 ${Math.round(meta.coverage.covered)} / ${Math.round(meta.coverage.contentHeight)} px。`
+            : "") +
+          ` 这不是完整截图，请勿当作完整留档。`;
       }
     }
 
@@ -390,6 +403,23 @@ function saveSecondary() {
 $("saveBtn").addEventListener("click", savePrimary);
 $("saveJpgBtn").addEventListener("click", saveSecondary);
 $("printBtn").addEventListener("click", printPdf);
+
+$("diagBtn").addEventListener("click", async () => {
+  const sessionId = new URLSearchParams(location.search).get("s");
+  try {
+    const res = await chrome.runtime.sendMessage({ type: "EXPORT_DIAGNOSTICS", sessionId });
+    if (!res || !res.ok || !res.report) {
+      showToast("诊断报告不可用（会话已过期）", "error");
+      return;
+    }
+    const blob = new Blob([JSON.stringify(res.report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    triggerDownload(url, safeName(res.report.tab && res.report.tab.title, "diag.json"));
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  } catch (error) {
+    showToast(`导出失败：${(error && error.message) || error}`, "error");
+  }
+});
 $("copyBtn").addEventListener("click", copyImage);
 $("zoomBtn").addEventListener("click", toggleZoom);
 
