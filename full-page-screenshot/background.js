@@ -302,6 +302,38 @@ function pageRestore() {
   return true;
 }
 
+/** 页面里「真实内容」的下沿（文档坐标）。
+ *  虚拟滚动容器会把 scrollHeight 撑到几万像素，但实际渲染的条目只到某个位置；
+ *  用它把截取高度收敛到内容真实存在的地方，避免产出一张 99% 空白的图。
+ *  注意：只看叶子文本节点与媒体元素，避免被撑高的空容器干扰。 */
+function contentExtent() {
+  const top = window.scrollY;
+  let max = 0;
+  const nodes = document.querySelectorAll("body *");
+  let checked = 0;
+  for (const el of nodes) {
+    if (checked++ > 6000) break;
+    const tag = el.tagName;
+    const isLeafText = el.childElementCount === 0 && (el.textContent || "").trim().length > 0;
+    const isMedia =
+      tag === "IMG" || tag === "VIDEO" || tag === "CANVAS" || tag === "SVG" || tag === "PICTURE" || tag === "IFRAME";
+    if (!isLeafText && !isMedia) continue;
+
+    let cs;
+    try {
+      cs = getComputedStyle(el);
+    } catch {
+      continue;
+    }
+    if (cs.display === "none" || cs.visibility === "hidden") continue;
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) continue;
+    if (rect.bottom + top > max) max = rect.bottom + top;
+  }
+  return Math.ceil(max);
+}
+
 /** 有没有需要等待的懒加载图片：没有就不必滚动一遍（省时间） */
 function needsLazyPrep() {
   const imgs = Array.from(document.images || []);
@@ -595,22 +627,32 @@ async function captureFullPage(tabId, options = {}) {
     const cssW = Math.max(1, Math.ceil(css.width), Math.ceil(prep.contentW || 0));
     const cssH = Math.max(1, Math.ceil(css.height));
 
-    // 输出尺寸默认 1:1（CSS 像素 = 图像像素），这样才能「所见即所得」。
-    // 需要 Retina 级锐度时用户可显式选 2x（文件会大 4 倍）。
-    const requested = options.scale === 2 ? 2 : 1;
-    const naturalScale = requested;
-    let outScale = naturalScale;
+    /* 输出像素 = 页面 CSS 像素，**永远 1:1，绝不放**。
+     * 放大不会增加任何信息，只会让文件变大、在查看器里「看起来被放大了只剩左半边」。
+     * 唯一会偏离 1:1 的情况是页面像素量超过画布上限，此时只能缩小（并如实告知）。 */
+    const requested = 1;
+    let outScale = 1;
     outScale = Math.min(outScale, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (cssW * cssH)));
     outScale = Math.min(outScale, Math.sqrt(MAX_OUTPUT_PIXELS / (cssW * cssH)));
-    outScale = Math.max(0.25, Math.floor(outScale * 100) / 100);
-    // 只有在超出画布/像素上限时才会低于屏幕倍率（此时如实提示）
-    const qualityReduced = outScale < requested - 0.001;
+    outScale = Math.max(0.2, Math.floor(outScale * 100) / 100);
+    const qualityReduced = outScale < 1 - 0.001;
+
+    /* 用 DOM 的「真实内容下沿」收敛高度：虚拟滚动页面（聊天窗口/信息流）
+     * 的容器 scrollHeight 常是几万像素，但只有视口附近的条目有 DOM，
+     * 多截的部分必然是空白。收敛掉它，并如实告知用户差了多少。 */
+    const extent = await run(tabId, contentExtent).catch(() => 0);
+    let captureH = cssH;
+    let skipped = 0;
+    if (extent > 0 && cssH - extent > 300) {
+      captureH = Math.min(cssH, extent + 24);
+      skipped = cssH - captureH;
+    }
 
     // 单块渲染的上限是 16384 设备像素，按需分块（同一帧内的切片，拼起来无接缝）
     const blockCssH = Math.max(1, Math.floor(CDP_BLOCK_LIMIT / outScale));
     const plans = [];
-    for (let y = 0; y < cssH; y += blockCssH) {
-      plans.push({ y, height: Math.min(blockCssH, cssH - y) });
+    for (let y = 0; y < captureH; y += blockCssH) {
+      plans.push({ y, height: Math.min(blockCssH, captureH - y) });
     }
 
     await run(tabId, setPillVisible, [false]);
@@ -655,9 +697,8 @@ async function captureFullPage(tabId, options = {}) {
     let width;
     let height;
     if (blocks.length === 1) {
-      // 单块就是完整结果：直接透传浏览器给的 PNG，零额外编解码
-      const bitmap = await dataUrlToBitmap(`data:image/png;base64,${blocks[0].base64}`);
       base64 = blocks[0].base64;
+      const bitmap = await dataUrlToBitmap(`data:image/png;base64,${base64}`);
       width = bitmap.width;
       height = bitmap.height;
       bitmap.close?.();
@@ -667,6 +708,8 @@ async function captureFullPage(tabId, options = {}) {
       width = composed.width;
       height = composed.height;
     }
+
+    const trimmed = skipped;
 
     return rememberSession({
       id: newSessionId(),
@@ -679,11 +722,12 @@ async function captureFullPage(tabId, options = {}) {
       quality: outScale,
       qualityRequested: requested,
       qualityReduced,
+      trimmed,
       format: options.format === "jpeg" ? "jpeg" : "png",
       jpegQuality: Math.min(1, Math.max(0.3, Number(options.jpegQuality) || 0.92)),
-      requestedScale: requested,
       cssWidth: cssW,
-      cssHeight: cssH,
+      cssHeight: captureH,
+      pageCssHeight: cssH,
       hiddenFixed: prep.hidden,
       expanded: prep.expanded,
       expandedCount: prep.expandedCount,
@@ -803,7 +847,7 @@ async function capturePdf(tabId, options = {}) {
 async function captureViewport(tabId, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = options.scale === 2 ? 2 : 1; // 与整页截图一致：默认 1:1
+  const quality = 1; // 与整页截图一致：1:1，不放
 
   let attached = false;
   try {
@@ -849,7 +893,7 @@ async function captureViewport(tabId, options = {}) {
 async function captureRegion(tabId, rect, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = options.scale === 2 ? 2 : 1;
+  const quality = 1;
 
   let attached = false;
   try {
@@ -961,6 +1005,8 @@ chrome.runtime.onConnect.addListener((port) => {
       blocks: session.blocks,
       hiddenFixed: session.hiddenFixed,
       expanded: session.expanded,
+      trimmed: session.trimmed || 0,
+      cssHeight: session.cssHeight,
       pdf: session.pdf || null,
       title: session.title,
       url: session.url,
@@ -1011,7 +1057,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           hideFixed: message.hideFixed,
           format: message.format,
           jpegQuality: message.jpegQuality,
-          scale: message.scale === 2 ? 2 : 1,
         };
         let session;
         if (message.mode === "pdf") session = await capturePdf(tabId, options);
@@ -1037,7 +1082,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       REGION_OPTIONS.set(message.tabId, {
         format: message.format,
         jpegQuality: message.jpegQuality,
-        scale: message.scale === 2 ? 2 : 1,
       });
       try {
         await chrome.scripting.executeScript({
@@ -1065,7 +1109,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const session = await captureRegion(tabId, message.rect, {
           format: remembered.format,
           jpegQuality: remembered.jpegQuality,
-          scale: remembered.scale === 2 ? 2 : 1,
         });
         REGION_OPTIONS.delete(tabId);
         await openViewer(session);

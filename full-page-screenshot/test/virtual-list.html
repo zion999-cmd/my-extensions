@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>虚拟滚动列表 · 自测页</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      #app { position: fixed; inset: 0; display: flex; }
+      #side { width: 260px; background: #f3f4f6; border-right: 1px solid #ddd; padding: 12px; font: 14px/1.6 sans-serif; }
+      #chat { flex: 1; overflow-y: auto; background: #fff; position: relative; }
+
+      /* 虚拟列表：一个巨大的占位高度，只有视口附近的条目才真的有 DOM */
+      #spacer { position: relative; }
+      .msg { position: absolute; left: 0; right: 0; height: 120px; padding: 12px 20px; font: 15px/1.5 sans-serif; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <aside id="side">
+        <div>侧边栏</div>
+        <div>项目列表</div>
+      </aside>
+      <main id="chat"><div id="spacer"></div></main>
+    </div>
+    <script src="virtual-list.js"></script>
+  </body>
+</html>

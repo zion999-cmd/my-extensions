@@ -100,7 +100,9 @@ function finish() {
               : "单屏";
     $("meta").textContent = [
       `${meta.width} × ${meta.height} px`,
-      meta.quality ? (meta.quality === 1 ? "1:1" : `${meta.quality.toFixed(2).replace(/\.?0+$/, "")}x`) : "",
+      meta.quality && meta.quality < 0.999
+        ? `${meta.quality.toFixed(2).replace(/\.?0+$/, "")}x（已按画布上限缩小）`
+        : "",
       meta.format === "jpeg" ? `保存为 JPEG ${Math.round((meta.jpegQuality || 0.92) * 100)}` : "保存为 PNG",
       how,
       formatBytes(meta.bytes),
@@ -117,6 +119,18 @@ function finish() {
 
     if (meta.fallbackReason) {
       showToast(`已回退到滚动拼接：${meta.fallbackReason}`, "error");
+    }
+
+    if (meta.trimmed > 300) {
+      // 虚拟滚动（聊天窗口 / 信息流）只渲染视口附近的条目，展开容器后底部是大片空白。
+      // 我们裁掉了它，但必须说清楚「内容本身就不在页面里」。
+      const note = document.getElementById("note");
+      if (note) {
+        note.hidden = false;
+        note.textContent =
+          `已裁掉底部 ${meta.trimmed}px 空白：该页面是虚拟滚动（只渲染视口附近内容），` +
+          `未渲染的部分无法一次成型截取。需要完整内容请用「框选区域」分段截取。`;
+      }
     }
     $("title").textContent = meta.title || "截图预览";
     document.title = `${meta.title || "截图"} · ${meta.width}×${meta.height}`;
