@@ -174,3 +174,10 @@ manifest.json             background.type = "module"，版本 3.0.0
 
 - ChatGPT 人工验收（唯一未完成项）。
 - 虚拟列表的 `incomplete` 文案与「分段框选」引导可继续打磨。
+
+## v5.0.1（会话持久化）
+
+- 新增 `src/session-store.js`（IndexedDB）：会话 Blob + meta 落库，`prune(3)`。
+- `capture-full` / PDF / 区域截图统一写库；预览页以 ES module 导入并直接读取。
+- 预览页不再通过 SW 端口接收图像数据 → SW 重启不再导致「数据已过期」。
+- 采集 API 默认不再返回 base64（避免 7MB 消息）；测试用 `returnBase64: true`。

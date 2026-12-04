@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx97ji5eda9wl",
-  "startedAt": "2026-12-04T16:38:10.082Z",
-  "finishedAt": "2026-12-04T16:38:11.771Z",
-  "extensionVersion": "4.0.0",
+  "sessionId": "smx98iv9f3xma3",
+  "startedAt": "2026-12-04T17:05:40.035Z",
+  "finishedAt": "2026-12-04T17:05:41.757Z",
+  "extensionVersion": "5.0.0",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 115559487,
+    "id": 602971590,
     "url": "http://localhost:8701/test/t03-fixed.html",
     "title": "T03 固定元素变体"
   },
@@ -107,7 +107,7 @@
         "w": 1200,
         "h": 3330
       },
-      "ms": 138
+      "ms": 158
     }
   ],
   "composition": {
@@ -134,10 +134,10 @@
   "errors": [],
   "timings": {
     "probe": 311,
-    "stabilize": 661,
-    "captureSingle": 138,
-    "compose": 1,
-    "total": 1689
+    "stabilize": 657,
+    "captureSingle": 158,
+    "compose": 17,
+    "total": 1721
   },
   "reprobe": {
     "changed": false,
@@ -154,38 +154,38 @@
   "stability": {
     "stable": true,
     "samples": 5,
-    "ms": 661,
+    "ms": 657,
     "timeline": [
       {
-        "t": 1796402290397,
+        "t": 1796403940351,
         "h": 3330,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402290562,
+        "t": 1796403940516,
         "h": 3330,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402290727,
+        "t": 1796403940681,
         "h": 3330,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402290892,
+        "t": 1796403940841,
         "h": 3330,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402291057,
+        "t": 1796403941007,
         "h": 3330,
         "w": 1200,
         "pending": 0,

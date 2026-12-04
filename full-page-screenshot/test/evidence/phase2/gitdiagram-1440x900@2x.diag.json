@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx97gro4sqbvk",
-  "startedAt": "2026-12-04T16:36:02.452Z",
-  "finishedAt": "2026-12-04T16:36:04.739Z",
-  "extensionVersion": "4.0.0",
+  "sessionId": "smx98l2d1l68oy",
+  "startedAt": "2026-12-04T17:07:22.549Z",
+  "finishedAt": "2026-12-04T17:07:24.862Z",
+  "extensionVersion": "5.0.0",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1531545558,
+    "id": 219014280,
     "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
     "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
   },
@@ -83,7 +83,7 @@
         "w": 2880,
         "h": 7084
       },
-      "ms": 693
+      "ms": 668
     }
   ],
   "composition": {
@@ -97,7 +97,7 @@
   "output": {
     "width": 2880,
     "height": 7084,
-    "bytes": 1075557,
+    "bytes": 1076007,
     "mime": "image/png"
   },
   "coverage": {
@@ -109,11 +109,11 @@
   "degradation": [],
   "errors": [],
   "timings": {
-    "probe": 353,
+    "probe": 348,
     "stabilize": 657,
-    "captureSingle": 693,
-    "compose": 1,
-    "total": 2286
+    "captureSingle": 668,
+    "compose": 56,
+    "total": 2312
   },
   "reprobe": {
     "changed": false,
@@ -133,35 +133,35 @@
     "ms": 657,
     "timeline": [
       {
-        "t": 1796402162811,
+        "t": 1796404042904,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402162974,
+        "t": 1796404043068,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402163138,
+        "t": 1796404043231,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402163302,
+        "t": 1796404043395,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402163467,
+        "t": 1796404043560,
         "h": 3542,
         "w": 1440,
         "pending": 0,

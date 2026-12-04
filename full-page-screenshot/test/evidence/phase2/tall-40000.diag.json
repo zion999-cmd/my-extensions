@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx97i10o7n9q4",
-  "startedAt": "2026-12-04T16:37:01.224Z",
-  "finishedAt": "2026-12-04T16:37:06.789Z",
-  "extensionVersion": "4.0.0",
+  "sessionId": "smx98mc21oofpa",
+  "startedAt": "2026-12-04T17:08:21.769Z",
+  "finishedAt": "2026-12-04T17:08:27.525Z",
+  "extensionVersion": "5.0.0",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 363513098,
+    "id": 1277420990,
     "url": "http://localhost:8720/test/tall-page.html",
     "title": "超长页面（分块验证）"
   },
@@ -81,7 +81,7 @@
         "w": 1200,
         "h": 8192
       },
-      "ms": 389
+      "ms": 315
     },
     {
       "kind": "native-block",
@@ -96,7 +96,7 @@
         "w": 1200,
         "h": 8192
       },
-      "ms": 288
+      "ms": 260
     },
     {
       "kind": "native-block",
@@ -111,7 +111,7 @@
         "w": 1200,
         "h": 8192
       },
-      "ms": 250
+      "ms": 259
     },
     {
       "kind": "native-block",
@@ -126,7 +126,7 @@
         "w": 1200,
         "h": 8192
       },
-      "ms": 255
+      "ms": 268
     },
     {
       "kind": "native-block",
@@ -141,7 +141,7 @@
         "w": 1200,
         "h": 7232
       },
-      "ms": 289
+      "ms": 260
     }
   ],
   "composition": {
@@ -265,9 +265,9 @@
   "errors": [],
   "timings": {
     "probe": 309,
-    "stabilize": 655,
-    "compose": 1477,
-    "total": 5565
+    "stabilize": 657,
+    "compose": 1682,
+    "total": 5756
   },
   "reprobe": {
     "changed": false,
@@ -284,38 +284,38 @@
   "stability": {
     "stable": true,
     "samples": 5,
-    "ms": 655,
+    "ms": 657,
     "timeline": [
       {
-        "t": 1796402221536,
+        "t": 1796404102081,
         "h": 40000,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402221702,
+        "t": 1796404102246,
         "h": 40000,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402221864,
+        "t": 1796404102410,
         "h": 40000,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402222029,
+        "t": 1796404102574,
         "h": 40000,
         "w": 1200,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796402222191,
+        "t": 1796404102737,
         "h": 40000,
         "w": 1200,
         "pending": 0,

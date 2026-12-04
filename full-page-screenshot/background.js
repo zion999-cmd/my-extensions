@@ -29,6 +29,7 @@ import {
 } from "./src/cdp.js";
 import { resolveOutputScale } from "./src/geometry.js";
 import { exportDiagnostics, getDiagnostics } from "./src/diagnostics.js";
+import { putSession } from "./src/session-store.js";
 import { showPill, setPillVisible } from "./src/scroll-2d.js";
 
 /* ───────────────────────────── PDF 导出 ───────────────────────────── */
@@ -174,9 +175,17 @@ async function captureViewport(tabId) {
 
 /* ───────────────────────────── 预览页 / 提示 ───────────────────────────── */
 
+/** PDF / 区域截图也写进 IndexedDB，预览页按 id 读取（不依赖 SW 生命周期） */
+async function persistSession(session) {
+  if (!session || !session.base64) return session;
+  const blob = await (await fetch(`data:${session.mime};base64,${session.base64}`)).blob();
+  const { base64, ...meta } = session;
+  await putSession({ id: session.id, meta: { ...meta, bytes: blob.size }, blob });
+  return meta;
+}
+
 async function openViewer(session) {
-  // PDF / 区域会话也要能被预览页读取，统一放进内存会话表
-  stashSession(session);
+  await persistSession(session);
   await chrome.tabs.create({
     url: chrome.runtime.getURL(`viewer.html?s=${encodeURIComponent(session.id)}`),
     active: true,

@@ -80,7 +80,7 @@ async function runCase({ name, url, viewport, wait = 800, proxy = false, debugBu
   const t0 = Date.now();
   const out = await worker.evaluate(async (id, dbg) => {
     try {
-      const s = await globalThis.__fps.captureFullPage(id, { debugBundle: dbg });
+      const s = await globalThis.__fps.captureFullPage(id, { debugBundle: dbg, returnBase64: true });
       const rep = globalThis.__fps.getDiagnostics(s.diag.sessionId);
       return { ok: true, w: s.width, h: s.height, frames: s.frames, b64: s.base64, diag: rep,
                incomplete: s.incomplete, limitation: s.limitation, bundle: s.bundle || null,

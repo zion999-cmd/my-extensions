@@ -14,6 +14,7 @@ import { captureNativeDocument, engineName as nativeEngine } from "./native-docu
 import { captureScroll2D, probe2D, engineName as regionEngine } from "./scroll-2d.js";
 import { planComposition, renderComposition, resolveOutputScale, verifyBitmap, LIMITS } from "./geometry.js";
 import { activateTab, ensureForeground, runInPage, measureImage, blobToBase64 } from "./cdp.js";
+import { putSession, getSession as readSession, listSessions } from "./session-store.js";
 import {
   createDiagnostics,
   finishDiagnostics,
@@ -247,6 +248,17 @@ export async function captureFullPage(tabId, options = {}) {
 
     /* 诊断模式（默认关闭）：把原始帧与合成计划一起挂到会话上，
      * 供图像级 Replay 做像素复算。不写入正式导出。 */
+    /* 会话持久化到 IndexedDB：SW 重启也不会丢（此前超长页会报「数据已过期」）。
+     * 存 Blob（图片/PDF 字节）+ meta，不再把 base64 留在内存与消息里。 */
+    const { base64: rawBase64, ...metaOnly } = session;
+    const blob =
+      session._blob ||
+      (rawBase64 ? await (await fetch(`data:${session.mime};base64,${rawBase64}`)).blob() : null);
+    if (blob) {
+      await putSession({ id: session.id, meta: { ...metaOnly, bytes: blob.size, mime: session.mime }, blob });
+    }
+    delete session._blob;
+
     if (options.debugBundle) {
       const bundleFrames = [];
       for (const f of captured.frames || []) {
@@ -280,6 +292,10 @@ export async function captureFullPage(tabId, options = {}) {
       coverage: session.coverage,
       composition: session.composition,
     });
+
+    if (!options.returnBase64) {
+      delete session.base64;
+    }
 
     session.diag = {
       sessionId: diag.sessionId,
@@ -333,9 +349,10 @@ async function composeSession({ tabId, captured, diag, options }) {
   /* 单块原生截图：直接返回浏览器给的 PNG 字节，零二次编码（Native First 要求）。 */
   if (captured.single && captured.rawBase64) {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
+    const base64 = captured.rawBase64;
     return {
       id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-      base64: captured.rawBase64,
+      base64,
       mime: "image/png",
       width: frames[0].bitmapWidth,
       height: frames[0].bitmapHeight,

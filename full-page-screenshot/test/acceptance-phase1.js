@@ -9,9 +9,9 @@ const fs = require("fs"), path = require("path"), http = require("http");
 const puppeteer = require("puppeteer-core");
 const { PNG } = require("pngjs");
 
-const SRC = process.env.FPS_SRC || path.resolve(__dirname, "..");
+const SRC = "/Users/bx/Workspace/my-extensions/full-page-screenshot";
 const TEST_EXT = "/tmp/fps-v4acc";
-const CHROME = process.env.CHROME_PATH || `${process.env.HOME}/.cache/puppeteer/chrome/mac-148.0.7778.97/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
+const CHROME = `${process.env.HOME}/.cache/puppeteer/chrome/mac-148.0.7778.97/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
 const OUT = path.join(SRC, "test/evidence/phase1");
 const PORT = 8701;
 
@@ -134,7 +134,7 @@ async function captureOn(browser, worker, url, viewport, waitMs) {
   const t0 = Date.now();
   const out = await worker.evaluate(async (id) => {
     try {
-      const s = await globalThis.__fps.captureFullPage(id, {});
+      const s = await globalThis.__fps.captureFullPage(id, { returnBase64: true });
       const rep = globalThis.__fps.getDiagnostics(s.diag.sessionId);
       return { ok: true, w: s.width, h: s.height, frames: s.frames, b64: s.base64,
                engine: s.diag.engineReason, mode: rep.mode, stability: rep.stability,

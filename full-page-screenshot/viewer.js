@@ -1,6 +1,9 @@
 "use strict";
 
-/* 查看页：通过 port 分块接收 PNG → 拼成 dataURL 显示 → 保存 / 复制。
+import { getSession } from "./src/session-store.js";
+
+/* 查看页：从扩展的 IndexedDB（src/session-store.js）读取会话 Blob → objectURL 显示 →
+ * 保存 / 复制。不再经由 Service Worker 端口传输，SW 重启也不会丢图。
  * 之所以不在 SW 里直接开 blob URL：Service Worker 里没有 URL.createObjectURL。 */
 
 const $ = (id) => document.getElementById(id);
@@ -73,7 +76,7 @@ function assembleBlob() {
 }
 
 function finish() {
-  assembleBlob();
+  if (!state.blob) assembleBlob();
 
   if (state.meta && state.meta.mime === "application/pdf") {
     finishPdf();
@@ -267,7 +270,7 @@ async function download(kind) {
 }
 
 async function copyImage() {
-  if (!state.assembled) return;
+  if (!state.assembled || !state.blob) return;
   try {
     await navigator.clipboard.write([new ClipboardItem({ [state.blob.type]: state.blob })]);
     showToast("图片已复制到剪贴板");
@@ -284,118 +287,31 @@ function toggleZoom() {
 
 /* ──────────────────────────────── 接收数据 ──────────────────────────────── */
 
-/* Port 消息在页面不可见时可能被丢弃（后台标签被冻结），表现为永远卡在
- * 「正在接收截图…」。所以：只在页面可见时才连接，并在可见性变化 / 断线时重连。 */
-const MAX_RETRIES = 4;
-
-let retries = 0;
-let port = null;
-let started = false;
-
-function startStreaming() {
-  if (state.assembled || port) return;
-
+/* 会话存放在扩展的 IndexedDB 里（见 src/session-store.js）：
+ * SW 重启不会再导致「截图数据已过期」，也避免了 7MB 级的端口传输。 */
+(async function loadSession() {
   const sessionId = new URLSearchParams(location.search).get("s");
   if (!sessionId) {
     $("loadingText").textContent = "缺少截图会话 ID。";
     return;
   }
 
-  started = true;
-  retries += 1;
-  state.parts = [];
-  state.received = 0;
-  state.blob = null;
-  if (state.objectUrl) {
-    URL.revokeObjectURL(state.objectUrl);
-    state.objectUrl = null;
-  }
-
-  port = chrome.runtime.connect({ name: "viewer" });
-  port.onMessage.addListener((message) => {
-    if (message.type === "missing") {
-      $("loadingText").textContent = "截图数据已过期（仅保留最近 3 张），请重新截取。";
-      return;
-    }
-    if (message.type === "meta") {
-      state.meta = message;
-      $("loadingText").textContent = "正在接收截图…";
-      setProgress(0.05);
-      return;
-    }
-    if (message.type === "chunk") {
-      try {
-        state.parts.push(base64ToBytes(message.data));
-      } catch {
-        showToast("截图数据损坏", "error");
-        return;
-      }
-      state.received += message.data.length;
-      const expected = state.meta && state.meta.bytes ? Math.ceil((state.meta.bytes * 4) / 3) : 0;
-      if (expected) setProgress(Math.min(0.97, state.received / expected));
-      return;
-    }
-    if (message.type === "done") {
-      finish();
-    }
-  });
-
-  port.onDisconnect.addListener(() => {
-    port = null;
-    if (state.assembled) return;
-    // 常用场景：数据还没收完页面就被隐藏，消息被丢弃 → 回到可见时重连重取
-    if (retries < MAX_RETRIES) {
-      $("loadingText").textContent = "连接中断，正在重试…";
-      setTimeout(() => {
-        if (document.visibilityState === "visible") startStreaming();
-      }, 300);
-    } else {
-      showRetry("与扩展的连接中断，请重新截取。");
-    }
-  });
-
-  port.postMessage({ type: "load", sessionId });
-}
-
-/** 连接迟迟没有进展时（页面不可见导致消息丢失），给用户一个重试入口 */
-function showRetry(text) {
-  $("loadingText").textContent = text;
-  const box = $("loading");
-  if (box.querySelector("button")) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "btn";
-  button.textContent = "重新加载图片";
-  button.addEventListener("click", () => {
-    port = null;
-    retries = 0;
-    button.remove();
-    $("loadingText").textContent = "正在接收截图…";
-    startStreaming();
-  });
-  box.appendChild(button);
-}
-
-/** 页面前台后才开始接收，避免后台标签丢消息 */
-function bootStreaming() {
-  if (document.visibilityState === "visible") {
-    startStreaming();
+  const record = await getSession(sessionId).catch(() => null);
+  if (!record || !record.blob) {
+    $("loadingText").textContent = "截图数据已过期（仅保留最近 3 张），请重新截取。";
     return;
   }
-  // 极端情况下一直是 hidden（例如在后台标签打开），2 秒后硬试一次
-  setTimeout(() => {
-    if (!started) startStreaming();
-  }, 2000);
-}
 
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  if (state.assembled) return;
-  if (!started || retries === 0) startStreaming();
-  else if (!port) startStreaming();
-});
-
-bootStreaming();
+  state.meta = record.meta || {};
+  state.blob = record.blob;
+  state.objectUrl = URL.createObjectURL(record.blob);
+  const expected = record.meta && record.meta.bytes ? record.meta.bytes : record.blob.size;
+  setProgress(0.6);
+  // 兼容旧调用：finish() 里会用 parts 判断，这里直接给出 blob
+  state.parts = [];
+  state.received = expected;
+  finish();
+})();
 
 /* ─────────────────────────────────── 交互 ─────────────────────────────────── */
 
