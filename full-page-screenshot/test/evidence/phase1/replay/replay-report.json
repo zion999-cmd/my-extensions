@@ -1,0 +1,19 @@
+{
+  "tool": "image-replay",
+  "bundle": "/Users/bx/Workspace/my-extensions/full-page-screenshot/test/evidence/phase1/replay/bundle.json",
+  "frames": 2,
+  "ops": 2,
+  "canvas": {
+    "w": 1200,
+    "h": 10120
+  },
+  "replaySha": "d3a8ede4be546005",
+  "pixelComparison": {
+    "equal": true,
+    "diffBytes": 0,
+    "maxDelta": 0
+  },
+  "problems": [],
+  "notes": [],
+  "ok": true
+}

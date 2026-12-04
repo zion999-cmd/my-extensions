@@ -261,6 +261,7 @@ function serveSessionWithFallback(port) {
       coverage: session.coverage || null,
       noContentRegions: session.noContentRegions || [],
       incomplete: session.incomplete || null,
+      limitation: session.limitation || null,
       regions: session.regions || [],
       fixedRegions: session.fixedRegions || null,
       nativeScale: session.nativeScale || 1,

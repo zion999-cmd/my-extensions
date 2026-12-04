@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "整页截屏",
-  "version": "3.0.1",
-  "description": "整页截屏：保留原生像素密度、完整横向布局与固定元素去重；双引擎（文档分块 / 页面区域滚动）+ 结构化诊断。",
+  "version": "4.0.0",
+  "description": "整页截屏（Native First）：文档类页面用 CDP 原生一次渲染，保留原生像素；内部滚动容器为实验性路径。",
   "action": {
     "default_title": "整页截屏",
     "default_popup": "popup.html",

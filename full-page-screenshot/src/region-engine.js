@@ -81,6 +81,8 @@ export async function captureRegions(tabId, probe, ctx) {
       width: pageCssW,
       height: baseCssH,
       scale: captureScale,
+      // 基准图必须是「用户看到的这一屏」：不越界、不改布局视口
+      beyondViewport: false,
     });
     await runInPage(tabId, setPillVisible, [true]);
 
@@ -146,6 +148,7 @@ export async function captureRegions(tabId, probe, ctx) {
       let covered = 0;
       let steps = 0;
       let lastDigest = null;
+      let lastDigestAtY = null;
       let regionIncomplete = null;
 
       for (const xTarget of xTargets) {
@@ -179,36 +182,58 @@ export async function captureRegions(tabId, probe, ctx) {
             continue;
           }
 
-          // 注意：内容摘要相同**不中止**（可能是真的重复内容 / 节点复用）。
-          // 只有滚动到上限或资源上限才停；未覆盖完则标注 incomplete。
+          /* 内容摘要相同：可能是真的重复内容，也可能是「滚动没生效」。
+           * 判定方式：摘要相同 **且** 滚动位置确实推进了 → 记为重复内容（允许）；
+           * 摘要相同 **且** 滚动位置几乎没动 → 说明该区域没被真正滚动，必须中止。 */
           if (lastDigest && lastDigest.signature === digest.signature) {
-            if (diag) diag.degradation.push({ reason: "该屏内容与上一屏相同（可能是重复内容）", detail: { actualY } });
+            const advanced = Math.abs(actualY - (lastDigestAtY == null ? -1e9 : lastDigestAtY)) > 4;
+            if (!advanced) {
+              if (diag) {
+                diag.degradation.push({
+                  reason: "区域未能推进（同一画面重复出现），中止该区域采集",
+                  detail: { actualY, lastY: lastDigestAtY },
+                });
+              }
+              regionIncomplete = regionIncomplete || {
+                reason: "该滚动区域无法继续推进（同一画面重复出现）",
+                regionIndex: index,
+                atCssY: actualY,
+                covered,
+                contentHeight,
+              };
+              break;
+            }
+            if (diag) {
+              diag.degradation.push({ reason: "内容与上一屏相同但滚动已推进（判定为真实重复内容）", detail: { actualY } });
+            }
           }
           lastDigest = digest;
+          lastDigestAtY = actualY;
 
-          /* 区域底部可能超出视口（容器比可视区高）。此时最后几屏必须越界采集，
-           * 否则永远差 `clientHeight - clipHeight` 一条。只在必要时越界，
-           * 并在诊断里记一笔（越界会让 Chrome 临时调整布局视口）。 */
-          const tailNeeded = contentHeight - actualY;
-          const needsBeyond = tailNeeded > clip.height + 1 && actualY + clip.height >= state.maxTop - 1;
-          const captureHeight = needsBeyond ? Math.min(tailNeeded, Math.max(clip.height, state.clientHeight)) : clip.height;
+          /* 采集模式全程一致：不越界（beyondViewport:false）。
+           * 越界会让 Chrome 临时改布局视口，帧间内容可能位移（历史缺陷 4/5）。
+           * 区域比视口高时，末段差的一条由「滚动到 maxTop 后多滚一次」
+           * 无法解决，明确记为 incomplete，而不是切换渲染模式。 */
+          const captureHeight = clip.height;
+          const tailGap = contentHeight - (actualY + captureHeight);
 
           await runInPage(tabId, setPillVisible, [false]);
           const shot = await cdp.captureBlock({
             x: clip.x,
-            y: needsBeyond ? state.rect.top : clip.y,
+            y: clip.y,
             width: clip.width,
             height: captureHeight,
             scale: captureScale, // 原生像素密度
-            beyondViewport: needsBeyond,
+            beyondViewport: false,
           });
           await runInPage(tabId, setPillVisible, [true]);
-          if (needsBeyond && diag) {
+          if (tailGap > 1 && diag && !diag.degradation.some((d) => d.reason === "区域底部超出视口，末段未能采集")) {
             diag.degradation.push({
-              reason: "区域底部超出视口，末帧越界采集一次",
-              detail: { actualY, captureHeight, clientHeight: state.clientHeight },
+              reason: "区域底部超出视口，末段未能采集",
+              detail: { actualY, captureHeight, contentHeight, tailGap },
             });
           }
+          void tailGap;
 
           regionFrames.push({
             regionId: `r${index}`,
@@ -238,7 +263,7 @@ export async function captureRegions(tabId, probe, ctx) {
             });
           }
 
-          covered = Math.max(covered, actualY + captureHeight - (needsBeyond ? 0 : 0));
+          covered = Math.max(covered, actualY + captureHeight);
           if (actualY >= state.maxTop - 0.5 || covered >= contentHeight - 0.5) break;
           target = Math.min(state.maxTop, covered);
         }

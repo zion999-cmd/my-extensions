@@ -1,5 +1,6 @@
 /**
- * Replay：脱离浏览器复算合成过程
+ * Replay（**geometry verification**）：只复算合成坐标与覆盖，不做像素比较。
+ * 像素级复算请用 test/tools/image-replay.js。
  *
  * 读取 PoC B 的 evidence.json，重算每个帧的目标矩形、覆盖范围、缺口/重叠、
  * 并检查「同一原始位图是否被用于多个目标坐标」（合法重复内容 vs 错误复用）。

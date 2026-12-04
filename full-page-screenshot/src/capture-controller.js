@@ -10,7 +10,7 @@
  */
 
 import { probeRegions } from "./layout-probe.js";
-import { captureDocument, engineName as cdpEngine } from "./cdp-engine.js";
+import { captureNativeDocument, engineName as nativeEngine } from "./native-document.js";
 import { captureRegions, engineName as regionEngine } from "./region-engine.js";
 import { planComposition, renderComposition, resolveOutputScale, verifyBitmap, LIMITS } from "./geometry.js";
 import { activateTab, ensureForeground, runInPage, measureImage, blobToBase64 } from "./cdp.js";
@@ -31,6 +31,18 @@ export function getSession(sessionId) {
   return SESSIONS.get(sessionId) || null;
 }
 
+/** 对 base64 PNG 载荷计算 SHA-256（取前 16 位十六进制），供图像 Replay 校验 */
+async function sha256Hex(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 16);
+}
+
 function rememberSession(session) {
   SESSIONS.set(session.id, session);
   while (SESSIONS.size > SESSION_LIMIT) SESSIONS.delete(SESSIONS.keys().next().value);
@@ -43,18 +55,87 @@ function rememberSession(session) {
  *   - 主内容在内部滚动容器里         → scroll-element（真实滚动）
  *   - 都不满足（内容在视口内）       → cdp-blocks（单块）
  */
+/**
+ * 引擎选择（Native First）
+ *
+ *   1. 文档本身可滚 → 原生文档引擎（PoC A 路径）。**小容器不得劫持整页截图。**
+ *   2. 文档不可滚，且存在「主内容容器」（评分达标）→ 区域引擎（实验性，会给出限制提示）
+ *   3. 其余 → 原生文档引擎（单块），并标注限制
+ *
+ * 评分（不是绝对规则，只用于排序/候选）：
+ *   score = 可见面积比 × 2 + min(溢出 / 视口高, 1)
+ */
+export function scoreRegion(region, vw, vh) {
+  const r = region.rect || {};
+  const visW = Math.max(0, Math.min((r.left || 0) + (r.width || 0), vw) - Math.max(r.left || 0, 0));
+  const visH = Math.max(0, Math.min((r.top || 0) + (r.height || 0), vh) - Math.max(r.top || 0, 0));
+  const areaRatio = (visW * visH) / Math.max(1, vw * vh);
+  const overflowRatio = Math.min(1, (region.scrollHeight - region.clientHeight) / Math.max(1, vh));
+  return {
+    areaRatio,
+    overflowRatio,
+    score: areaRatio * 2 + overflowRatio,
+    // 主内容容器的下限：至少覆盖 40% 视口，且溢出超过 40% 视口高
+    qualifies: areaRatio >= 0.4 && region.scrollHeight - region.clientHeight >= vh * 0.4,
+  };
+}
+
 export function chooseEngine(probe) {
-  // 页面上存在「内容被裁/可滚的容器」→ 区域引擎（能保住左右分栏、固定元素只出现一次）
-  if (probe.regions && probe.regions.length > 0) {
+  const vw = probe.vw || 1;
+  const vh = probe.vh || 1;
+  const scored = (probe.regions || []).map((r) => ({ region: r, ...scoreRegion(r, vw, vh) }));
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0] || null;
+
+  // 横向溢出的容器：本阶段不处理（下一阶段），但必须显式提示，不能静默裁切
+  const horizontalOnly = (probe.regions || []).find(
+    (r) => r.scrollWidth - r.clientWidth > 40 && scoreRegion(r, vw, vh).areaRatio >= 0.4,
+  );
+
+  if (probe.document.scrollable) {
+    const note =
+      best && best.areaRatio >= 0.08
+        ? `；另有 ${scored.length} 个局部滚动容器（最大占视口 ${(best.areaRatio * 100).toFixed(0)}%），不劫持整页截图`
+        : "";
     return {
-      engine: regionEngine,
-      reason: `检测到 ${probe.regions.length} 个滚动区域：采集整页基准 + 逐区域真实滚动（保留完整横向布局）`,
+      engine: nativeEngine,
+      reason: `文档可滚动 → 原生整页截图（Page.captureScreenshot）${note}`,
+      mode: "document",
+      limitation: horizontalOnly
+        ? `页面存在横向溢出的容器（内容宽 ${horizontalOnly.scrollWidth}px > 可见 ${horizontalOnly.clientWidth}px）：` +
+          "本阶段不处理横向滚动，右侧可能被裁切（下一阶段范围）"
+        : null,
     };
   }
-  if (probe.document.scrollable) {
-    return { engine: cdpEngine, reason: "document 可滚动且无独立滚动容器：clip 分块一次成型" };
+
+  if (best && best.qualifies) {
+    return {
+      engine: regionEngine,
+      reason:
+        `文档不可滚，主内容在容器内（占视口 ${(best.areaRatio * 100).toFixed(0)}%、` +
+        `溢出 ${best.region.scrollHeight - best.region.clientHeight}px）→ 区域引擎（实验性）`,
+      mode: "region",
+      limitation: "内部滚动容器路径尚未通过验收：跨容器/固定元素等复杂组合可能不完整",
+    };
   }
-  return { engine: cdpEngine, reason: "页面内容在视口内：单块截取" };
+
+  const docFitsViewport = probe.document.height <= probe.vh + 4;
+  if (docFitsViewport) {
+    return {
+      engine: nativeEngine,
+      reason: "页面内容在视口内 → 原生单块截图",
+      mode: "document",
+    };
+  }
+  const hiddenOverflow = (probe.regions || []).some((r) => r.scrollHeight - r.clientHeight > 40);
+  return {
+    engine: nativeEngine,
+    reason: "文档不可滚且没有达标的主内容容器 → 原生单块截图（可能只包含首屏）",
+    mode: "document",
+    limitation: hiddenOverflow
+      ? "检测到未达标的溢出容器，结果可能只包含首屏；该路径属下一阶段范围"
+      : "文档不可滚且内容超出一屏，可能只包含首屏",
+  };
 }
 
 /**
@@ -99,9 +180,11 @@ export async function captureFullPage(tabId, options = {}) {
       fixed: probe.fixed,
     };
 
-    const { engine, reason } = chooseEngine(probe);
+    const selection = chooseEngine(probe);
+    const { engine, reason } = selection;
     diag.engine = engine;
     diag.engineReason = reason;
+    diag.mode = selection.mode;
     markTiming(diag, "probe", Date.now() - startedAt);
 
     if (!(await ensureForeground(tabId, tab.windowId))) {
@@ -110,12 +193,45 @@ export async function captureFullPage(tabId, options = {}) {
 
     ctx.startedAt = Date.now();
     const captured =
-      engine === cdpEngine
-        ? await captureDocument(tabId, probe, ctx)
+      engine === nativeEngine
+        ? await captureNativeDocument(tabId, probe, ctx)
         : await captureRegions(tabId, probe, ctx);
+
+    if (selection.limitation) {
+      noteDegradation(diag, selection.limitation, { engine: selection.mode });
+      captured.limitation = selection.limitation;
+    }
 
     const t2 = Date.now();
     const session = await composeSession({ tabId, captured, diag, options });
+
+    /* 诊断模式（默认关闭）：把原始帧与合成计划一起挂到会话上，
+     * 供图像级 Replay 做像素复算。不写入正式导出。 */
+    if (options.debugBundle) {
+      const bundleFrames = [];
+      for (const f of captured.frames || []) {
+        const png = String(f.dataUrl).slice(String(f.dataUrl).indexOf(",") + 1);
+        bundleFrames.push({
+          id: f.id,
+          cssX: f.cssX || 0,
+          cssY: f.cssY || 0,
+          cssWidth: f.cssWidth,
+          cssHeight: f.cssHeight,
+          bitmapWidth: f.bitmapWidth,
+          bitmapHeight: f.bitmapHeight,
+          // 真实 SHA-256（解码后的 PNG 字节），与图像 Replay 工具一致
+          sha: await sha256Hex(png),
+          png,
+        });
+      }
+      session.bundle = {
+        engine: diag.engine,
+        frames: bundleFrames,
+        plan: session.composition
+          ? { canvasW: session.composition.canvasW, canvasH: session.composition.canvasH, ops: session.composition.ops || [] }
+          : { canvasW: session.width, canvasH: session.height, ops: [] },
+      };
+    }
     markTiming(diag, "compose", Date.now() - t2);
     markTiming(diag, "total", Date.now() - startedAt);
 
@@ -128,11 +244,23 @@ export async function captureFullPage(tabId, options = {}) {
     session.diag = {
       sessionId: diag.sessionId,
       engineReason: diag.engineReason,
-      coverage: diag.coverage,
+      mode: diag.mode || null,
+      engine: diag.engine,
+      coordinateSystem: diag.coordinateSystem || null,
+      structure: diag.structure || null,
+      stability: diag.stability || null,
+      regions: diag.regions || [],
+      frames: diag.frames || [],
+      plan: diag.plan || [],
+      composition: diag.composition || null,
+      coverage: diag.coverage || session.coverage || null,
       gaps: session.composition ? session.composition.gaps : [],
       overlaps: session.composition ? session.composition.overlaps : [],
       notes: session.composition ? session.composition.notes : [],
       degradation: diag.degradation,
+      errors: diag.errors,
+      timings: diag.timings,
+      limitation: session.limitation || null,
     };
 
     return rememberSession(session);
@@ -161,6 +289,43 @@ export async function captureFullPage(tabId, options = {}) {
 async function composeSession({ tabId, captured, diag, options }) {
   const { frames, cssWidth, cssHeight, outScale } = captured;
   if (!frames.length) throw new Error("没有截到任何画面");
+
+  /* 单块原生截图：直接返回浏览器给的 PNG 字节，零二次编码（Native First 要求）。 */
+  if (captured.single && captured.rawBase64) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    return {
+      id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+      base64: captured.rawBase64,
+      mime: "image/png",
+      width: frames[0].bitmapWidth,
+      height: frames[0].bitmapHeight,
+      bytes: Math.round((captured.rawBase64.length * 3) / 4),
+      quality: captured.pixelScale,
+      qualityRequested: 1,
+      qualityReduced: false,
+      frames: 1,
+      cssWidth,
+      cssHeight,
+      coverage: { covered: cssHeight, contentHeight: cssHeight, gaps: 0, regions: [] },
+      composition: { canvasW: frames[0].bitmapWidth, canvasH: frames[0].bitmapHeight, single: true, gaps: [], overlaps: [], notes: [] },
+      regions: [],
+      noContentRegions: [],
+      incomplete: captured.stability && captured.stability.stable === false ? {
+        reason: "页面未在预算内达到稳定状态（可能仍在渲染）",
+        covered: cssHeight,
+        contentHeight: cssHeight,
+      } : null,
+      limitation: captured.limitation || null,
+      nativeScale: captured.pixelScale,
+      downsampled: false,
+      format: options.format === "jpeg" ? "jpeg" : "png",
+      jpegQuality: Math.min(1, Math.max(0.3, Number(options.jpegQuality) || 0.92)),
+      title: (tab && tab.title) || "",
+      url: (tab && tab.url) || "",
+      mode: "full",
+      createdAt: new Date().toISOString(),
+    };
+  }
 
   // 给每帧一个稳定 id：合成时按 id 取位图，绝不依赖数组下标（下标会被排序打乱）
   const identified = frames.map((f, i) => ({ ...f, id: f.id != null ? f.id : i }));
@@ -219,7 +384,9 @@ async function composeSession({ tabId, captured, diag, options }) {
   // 按 frameId 取位图（稳定映射）
   const byId = new Map(identified.map((f) => [f.id, f]));
   const blob = await renderComposition(plan, async (op) => {
-    const frame = byId.get(op.frameId) || identified[0];
+    // 禁止「缺 id 就回退第一帧」：那会把别的帧内容画到错误坐标（历史缺陷）
+    const frame = byId.get(op.frameId);
+    if (!frame) throw new Error(`合成失败：找不到 frameId=${op.frameId} 的帧（拒绝回退到第一帧）`);
     const res = await fetch(frame.dataUrl);
     return createImageBitmap(await res.blob());
   });
@@ -254,6 +421,8 @@ async function composeSession({ tabId, captured, diag, options }) {
       overlaps: plan.overlaps,
       notes: plan.notes,
       coveredCssHeight: plan.coveredCssHeight,
+      // 供诊断/Replay 使用的合成操作（紧凑格式）
+      ops: plan.ops.map((o) => ({ frameId: o.frameId, src: o.src, dest: o.dest, cssY: o.cssY, cssX: o.cssX })),
     },
     noContentRegions: captured.noContentRegions || [],
     incomplete: captured.incomplete || null,

@@ -136,6 +136,14 @@ function finish() {
       }
     }
 
+    if (meta.limitation) {
+      const box = document.getElementById("note");
+      if (box) {
+        box.hidden = false;
+        box.textContent = `注意：${meta.limitation}`;
+      }
+    }
+
     if (meta.incomplete) {
       const box = document.getElementById("warn");
       if (box) {

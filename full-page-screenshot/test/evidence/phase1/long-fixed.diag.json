@@ -1,0 +1,170 @@
+{
+  "sessionId": "smx9694h13p89j",
+  "startedAt": "2026-12-04T16:02:06.181Z",
+  "finishedAt": "2026-12-04T16:02:07.561Z",
+  "extensionVersion": "3.0.1",
+  "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
+  "tab": {
+    "id": 583218653,
+    "url": "http://localhost:8701/test/t03-fixed.html",
+    "title": "T03 固定元素变体"
+  },
+  "engine": "native-document",
+  "engineReason": "文档可滚动 → 原生整页截图（Page.captureScreenshot）",
+  "coordinateSystem": {
+    "note": "Native First：clip.scale 由实测位图校准，输出保留原生像素",
+    "cssWidth": 1200,
+    "cssHeight": 3330,
+    "dpr": 1,
+    "probeScale1": 1,
+    "captureScale": 1,
+    "calibration": "scale=1 时位图已等于原生密度，clip.scale 取 1"
+  },
+  "structure": {
+    "viewport": {
+      "w": 1200,
+      "h": 800
+    },
+    "dpr": 1,
+    "browserZoom": 1,
+    "document": {
+      "clientHeight": 800,
+      "clientWidth": 1200,
+      "height": 3330,
+      "scrollLeft": 0,
+      "scrollTop": 0,
+      "scrollable": true,
+      "title": "T03 固定元素变体",
+      "width": 1200
+    },
+    "regions": [],
+    "fixed": [
+      {
+        "position": "fixed",
+        "rect": {
+          "bottom": 70,
+          "height": 70,
+          "left": 0,
+          "right": 1200,
+          "top": 0,
+          "width": 1200
+        },
+        "tag": "HEADER"
+      },
+      {
+        "position": "fixed",
+        "rect": {
+          "bottom": 800,
+          "height": 90,
+          "left": 0,
+          "right": 1200,
+          "top": 710,
+          "width": 1200
+        },
+        "tag": "FOOTER"
+      },
+      {
+        "position": "fixed",
+        "rect": {
+          "bottom": 680,
+          "height": 64,
+          "left": 340,
+          "right": 860,
+          "top": 616,
+          "width": 520
+        },
+        "tag": "DIV"
+      }
+    ]
+  },
+  "plan": [],
+  "frames": [
+    {
+      "kind": "native-single",
+      "clip": {
+        "x": 0,
+        "y": 0,
+        "width": 1200,
+        "height": 3330,
+        "scale": 1
+      },
+      "bitmap": {
+        "w": 1200,
+        "h": 3330
+      },
+      "ms": 140
+    }
+  ],
+  "composition": {
+    "canvasW": 1200,
+    "canvasH": 3330,
+    "single": true,
+    "gaps": [],
+    "overlaps": [],
+    "notes": []
+  },
+  "output": {
+    "width": 1200,
+    "height": 3330,
+    "bytes": 121230,
+    "mime": "image/png"
+  },
+  "coverage": {
+    "covered": 3330,
+    "contentHeight": 3330,
+    "gaps": 0,
+    "regions": []
+  },
+  "degradation": [],
+  "errors": [],
+  "timings": {
+    "probe": 5,
+    "stabilize": 656,
+    "captureSingle": 140,
+    "compose": 1,
+    "total": 1379
+  },
+  "mode": "document",
+  "stability": {
+    "stable": true,
+    "samples": 5,
+    "ms": 655,
+    "timeline": [
+      {
+        "t": 1796400126190,
+        "h": 3330,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796400126353,
+        "h": 3330,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796400126518,
+        "h": 3330,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796400126681,
+        "h": 3330,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796400126845,
+        "h": 3330,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      }
+    ]
+  }
+}

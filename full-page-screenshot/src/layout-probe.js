@@ -59,6 +59,9 @@ export function probeRegions() {
         top: rect.top + window.scrollY,
         width: rect.width,
         height: rect.height,
+        // right/bottom 必须显式给出：嵌套去重要比较它们（曾经缺失 → 去重恒失效）
+        right: rect.right + window.scrollX,
+        bottom: rect.bottom + window.scrollY,
       },
       clientWidth: node.clientWidth,
       clientHeight: node.clientHeight,

@@ -110,3 +110,35 @@ manifest.json             background.type = "module"，版本 3.0.0
 下一步由架构审查决定：移植 OpenScreenShot（MIT）的区域选择规则 + 部分复用 / 继续自研。
 不论选哪条，`docs/research/screenshot-engine-audit.md` §2 的 7 个缺陷与
 「同一 clip 多坐标」拦截规则都是必须项。
+
+---
+
+# 阶段 1（Native First）交接
+
+## 改了什么
+
+| 文件 | 变更 |
+| --- | --- |
+| `src/native-document.js` | **新增**：默认文档截屏引擎。`getLayoutMetrics` → `captureScreenshot`；单块直接返回原始 PNG；超长才分块；稳定判定为「≥3 次采样一致 + ≥600ms + 字体/图片就绪」，超时如实标记 |
+| `src/capture-controller.js` | 引擎选择改为 Native First（文档可滚优先文档引擎；区域需评分达标）；单块原生 PNG 透传；**删除 frameId 缺失回退第一帧**；完整诊断落盘；横向溢出/未识别容器给出限制提示 |
+| `src/region-engine.js` | 基准图显式 `beyondViewport:false`；全程不切换渲染模式；「摘要相同」只有在滚动未推进时才中止 |
+| `src/layout-probe.js` | 修复 rect 缺少 `right/bottom`（嵌套去重此前恒失效） |
+| `src/cdp-engine.js` | 保留但不再作为默认路径 |
+| `test/tools/image-replay.js` | **新增**：图像级 Replay（SHA 校验 + 像素级比对） |
+| `research/screenshot-poc/poc-b-stitch/replay.js` | 更名 `replay-geometry.js`（只做几何复算） |
+
+## 关键不变量
+
+1. 普通文档 → 只用 `Page.captureScreenshot` 原生路径；**单块不做 Canvas 二次编码**。
+2. `captureScale` 由实测位图校准（不假设与 DPR 固定关系）；输出保留原生像素。
+3. 不得为截图修改页面 zoom / viewport / 布局。
+4. 稳定判定必须多次采样；超时如实标记，不得假装完整。
+5. 引擎不得因局部小容器劫持整页截图。
+6. 不允许「缺帧 id 回退第一帧」这类静默兜底。
+7. 诊断必须完整（引擎、坐标、稳定时间线、帧、合成、降级、异常）。
+
+## 下一步（阶段 2，需架构审查后启动）
+
+- 内部滚动容器 / 左右分栏 / 横向滚动的可靠采集（`page-regions` 产品化）。
+- 虚拟列表的推进校验与 `incomplete` 语义收紧。
+- ChatGPT 人工验收。

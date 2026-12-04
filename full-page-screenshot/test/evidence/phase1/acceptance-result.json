@@ -1,0 +1,199 @@
+{
+  "at": "2026-12-04T16:02:25.597Z",
+  "total": 32,
+  "failed": 0,
+  "results": [
+    {
+      "t": "T1",
+      "name": "900x700 引擎=document（不被小容器劫持）",
+      "ok": true,
+      "detail": "document"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 原生像素宽度",
+      "ok": true,
+      "detail": "900 vs 900"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 无内容块重复（同一画面重复出现）",
+      "ok": true,
+      "detail": "0/11 个内容块重复"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 无非内容性长重复（< 900px）",
+      "ok": true,
+      "detail": "最长同色段 60px"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 底部内容完整",
+      "ok": true,
+      "detail": "底部空白 0%"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 图形下半部分存在内容",
+      "ok": true,
+      "detail": "下部空白 0%"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 页面高度覆盖",
+      "ok": true,
+      "detail": "2916 vs 2916"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 引擎=document（不被小容器劫持）",
+      "ok": true,
+      "detail": "document"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 原生像素宽度",
+      "ok": true,
+      "detail": "1440 vs 1440"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 无内容块重复（同一画面重复出现）",
+      "ok": true,
+      "detail": "0/13 个内容块重复"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 无非内容性长重复（< 900px）",
+      "ok": true,
+      "detail": "最长同色段 84px"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 底部内容完整",
+      "ok": true,
+      "detail": "底部空白 0%"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 图形下半部分存在内容",
+      "ok": true,
+      "detail": "下部空白 0%"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 页面高度覆盖",
+      "ok": true,
+      "detail": "3542 vs 3542"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 引擎=document（不被小容器劫持）",
+      "ok": true,
+      "detail": "document"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 原生像素宽度",
+      "ok": true,
+      "detail": "2880 vs 2880"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 无内容块重复（同一画面重复出现）",
+      "ok": true,
+      "detail": "0/23 个内容块重复"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 无非内容性长重复（< 900px）",
+      "ok": true,
+      "detail": "最长同色段 164px"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 底部内容完整",
+      "ok": true,
+      "detail": "底部空白 0%"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 图形下半部分存在内容",
+      "ok": true,
+      "detail": "下部空白 0%"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 页面高度覆盖",
+      "ok": true,
+      "detail": "7084 vs 7084"
+    },
+    {
+      "t": "T2",
+      "name": "普通长网页完整高度",
+      "ok": true,
+      "detail": "3330 vs 3330"
+    },
+    {
+      "t": "T2",
+      "name": "固定顶栏只出现 1 次",
+      "ok": true,
+      "detail": "1 条带"
+    },
+    {
+      "t": "T2",
+      "name": "固定底栏只出现 1 次",
+      "ok": true,
+      "detail": "1 条带"
+    },
+    {
+      "t": "T3",
+      "name": "分块采集（>1 帧）",
+      "ok": true,
+      "detail": "5 帧"
+    },
+    {
+      "t": "T3",
+      "name": "高度完整",
+      "ok": true,
+      "detail": "40000"
+    },
+    {
+      "t": "T3",
+      "name": "无缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "t": "T3",
+      "name": "无分块重复/错位（渐变连续）",
+      "ok": true,
+      "detail": "最大偏差 1"
+    },
+    {
+      "t": "T4",
+      "name": "dpr=2 原生像素宽度",
+      "ok": true,
+      "detail": "2000 vs 2000"
+    },
+    {
+      "t": "T4",
+      "name": "dpr=2 未降采样",
+      "ok": true,
+      "detail": "scale=2"
+    },
+    {
+      "t": "T4",
+      "name": "dpr=3 原生像素宽度",
+      "ok": true,
+      "detail": "3000 vs 3000"
+    },
+    {
+      "t": "T4",
+      "name": "dpr=3 未降采样",
+      "ok": true,
+      "detail": "scale=3"
+    }
+  ]
+}
