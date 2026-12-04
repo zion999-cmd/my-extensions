@@ -93,3 +93,20 @@ manifest.json             background.type = "module"，版本 3.0.0
 ## 仍需人工验收
 
 - T06 ChatGPT 长对话：本环境不可达，未执行。
+
+---
+
+# v3.0.1 之后的审计结论（2026-12-04）
+
+**v3.0.1 未通过真实页面验收**（GitDiagram 窄窗口下同一画面横向+纵向重复、大量内容缺失）。
+按 Proposal 要求，本阶段只做研究与 PoC，**不发布 v3.0.2**：
+
+- 审计与代码缺陷核对：`docs/research/screenshot-engine-audit.md`
+- 开源实现对比（已读源码）：`docs/research/screenshot-open-source-comparison.md`
+- GitDiagram 失败分析：`docs/research/gitdiagram-failure-analysis.md`
+- PoC 结果与选型建议：`docs/research/screenshot-poc-results.md`
+- 独立 PoC 与证据：`research/screenshot-poc/`
+
+下一步由架构审查决定：移植 OpenScreenShot（MIT）的区域选择规则 + 部分复用 / 继续自研。
+不论选哪条，`docs/research/screenshot-engine-audit.md` §2 的 7 个缺陷与
+「同一 clip 多坐标」拦截规则都是必须项。

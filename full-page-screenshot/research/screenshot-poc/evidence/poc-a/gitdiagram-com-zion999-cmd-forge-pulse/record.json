@@ -1,0 +1,55 @@
+{
+  "poc": "A-cdp-native-fullpage",
+  "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
+  "at": "2026-12-04T15:41:36.105Z",
+  "viewport": {
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  "cssContentSize": {
+    "x": 0,
+    "y": 0,
+    "width": 1440,
+    "height": 3542
+  },
+  "native": {
+    "bytes": 74549,
+    "sha": "ac4a47823f0e5d7a"
+  },
+  "heightTimeline": [
+    {
+      "t": 1796398893186,
+      "height": 900
+    },
+    {
+      "t": 1796398893939,
+      "height": 2816
+    },
+    {
+      "t": 1796398894061,
+      "height": 3542
+    }
+  ],
+  "capture": {
+    "bytes": 317353,
+    "sha": "98c449d2bd6275ec",
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 3542,
+      "scale": 1
+    },
+    "bitmap": {
+      "width": 1440,
+      "height": 3542
+    },
+    "expectedCss": {
+      "width": 1440,
+      "height": 3542
+    }
+  },
+  "error": null,
+  "ms": 349
+}

@@ -1,0 +1,29 @@
+{
+  "replay": "poc-b",
+  "evidence": "/Users/bx/Workspace/my-extensions/full-page-screenshot/research/screenshot-poc/evidence/poc-b/two-pane/evidence.json",
+  "metrics": {
+    "docH": 900,
+    "docW": 1440,
+    "dpr": 1,
+    "scrollY": 0,
+    "vh": 900,
+    "vw": 1440
+  },
+  "pixelScale": 1,
+  "frames": 1,
+  "output": {
+    "width": 1440,
+    "height": 900,
+    "sha": "5df2b66679506e6e"
+  },
+  "coverage": {
+    "covered": 900,
+    "total": 900,
+    "gaps": [],
+    "overlaps": []
+  },
+  "reusedBitmaps": [],
+  "notes": [],
+  "problems": [],
+  "ok": true
+}

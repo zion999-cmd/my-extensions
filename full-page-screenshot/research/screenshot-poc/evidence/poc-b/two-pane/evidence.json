@@ -1,0 +1,52 @@
+{
+  "case": "two-pane",
+  "at": "2026-12-04T15:43:37.897Z",
+  "ms": 271,
+  "metrics": {
+    "docH": 900,
+    "docW": 1440,
+    "dpr": 1,
+    "scrollY": 0,
+    "vh": 900,
+    "vw": 1440
+  },
+  "frameCount": 1,
+  "frames": [
+    {
+      "index": 0,
+      "requestedY": 0,
+      "actualY": 0,
+      "bitmap": {
+        "w": 1440,
+        "h": 900
+      },
+      "bytes": 9741,
+      "sha": "da7d0de23aa33247"
+    }
+  ],
+  "ops": [
+    {
+      "frame": 0,
+      "src": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900
+      },
+      "dest": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900
+      },
+      "scrollY": 0,
+      "sha": "da7d0de23aa33247"
+    }
+  ],
+  "output": {
+    "width": 1440,
+    "height": 900,
+    "bytes": 33752,
+    "sha": "5df2b66679506e6e"
+  }
+}

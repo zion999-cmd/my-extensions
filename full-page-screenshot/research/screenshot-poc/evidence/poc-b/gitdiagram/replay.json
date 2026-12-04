@@ -1,0 +1,34 @@
+{
+  "replay": "poc-b",
+  "evidence": "/Users/bx/Workspace/my-extensions/full-page-screenshot/research/screenshot-poc/evidence/poc-b/gitdiagram/evidence.json",
+  "metrics": {
+    "docH": 3542,
+    "docW": 1440,
+    "dpr": 1,
+    "scrollY": 0,
+    "vh": 900,
+    "vw": 1440
+  },
+  "pixelScale": 1,
+  "frames": 4,
+  "output": {
+    "width": 1440,
+    "height": 3542,
+    "sha": "bbff3fbedb9cba93"
+  },
+  "coverage": {
+    "covered": 3542,
+    "total": 3542,
+    "gaps": [],
+    "overlaps": [
+      {
+        "from": 2642,
+        "to": 2700
+      }
+    ]
+  },
+  "reusedBitmaps": [],
+  "notes": [],
+  "problems": [],
+  "ok": true
+}

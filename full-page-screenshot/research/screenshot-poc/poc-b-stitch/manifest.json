@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "PoC B · visible-tab stitch",
+  "version": "0.1.0",
+  "description": "研究用最小实现：captureVisibleTab + 真实滚动 + 位图拼接。不放生产。",
+  "permissions": ["activeTab", "scripting", "debugger"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "worker.js" }
+}

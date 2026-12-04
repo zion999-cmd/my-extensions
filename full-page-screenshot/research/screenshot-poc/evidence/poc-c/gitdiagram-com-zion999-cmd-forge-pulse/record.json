@@ -1,0 +1,37 @@
+{
+  "poc": "C-svg-export",
+  "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
+  "at": "2026-12-04T15:43:09.187Z",
+  "viewport": {
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  "candidates": 1,
+  "elements": 795,
+  "originalViewBox": "23.757291793823242 4 1440.417236328125 3282.015625",
+  "originalRect": {
+    "width": 1152,
+    "height": 2625
+  },
+  "contentBBox": {
+    "x": 31.757291793823242,
+    "y": 12,
+    "width": 1424.417236328125,
+    "height": 3266.015625
+  },
+  "exportedViewBox": {
+    "x": 23.757291793823242,
+    "y": 4,
+    "width": 1440.417236328125,
+    "height": 3282.015625
+  },
+  "svgBytes": 439635,
+  "svgSha": "ab111187a168db49",
+  "pngBytes": 972935,
+  "pngSha": "d7421bc64beaca11",
+  "pngSize": {
+    "width": 2881,
+    "height": 6565
+  }
+}

@@ -187,3 +187,15 @@ FPS_SRC=/path/to/full-page-screenshot node test/acceptance-e2e.js          # 全
 FPS_SRC=/path/to/full-page-screenshot node test/acceptance-e2e.js --quick   # 快速
 FPS_SRC=/path/to/full-page-screenshot node test/functional-regression.js
 ```
+
+---
+
+## 10. 2026-12-04 复审：自动化通过 ≠ 真实可用
+
+用户在真实页面（GitDiagram）验收失败：同一画面横向+纵向重复、内容缺失。
+根因不在测试覆盖不足，而在**引擎的区域选择规则与采集推进校验**（详见
+`docs/research/gitdiagram-failure-analysis.md`）。
+
+因此，本文件前面列出的 73 条自动化断言**只能证明测试页上的行为**，
+不能证明「真实网页截屏能力」。真实页面能力以 `docs/research/screenshot-poc-results.md`
+的对照结果与人工验收为准。

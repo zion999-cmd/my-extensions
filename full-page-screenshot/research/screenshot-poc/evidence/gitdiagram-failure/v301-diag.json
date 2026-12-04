@@ -1,0 +1,152 @@
+{
+  "viewport": {
+    "vw": 900,
+    "vh": 700,
+    "dpr": 1,
+    "docH": 2916,
+    "svg": {
+      "w": 852,
+      "h": 1941,
+      "vb": "23.757291793823242 4 1440.417236328125 3282.015625",
+      "top": 249
+    }
+  },
+  "engine": "检测到 1 个滚动区域：采集整页基准 + 逐区域真实滚动（保留完整横向布局）",
+  "regions": [
+    {
+      "index": 0,
+      "rect": {
+        "bottom": 368.9375,
+        "height": 125.9375,
+        "left": 390,
+        "right": 1110,
+        "top": 243,
+        "width": 720
+      },
+      "contentHeight": 176,
+      "covered": 176,
+      "steps": 4,
+      "horizontalPasses": 2,
+      "incomplete": null
+    }
+  ],
+  "gaps": [
+    {
+      "from": 700,
+      "to": 2916
+    }
+  ],
+  "coordinateSystem": {
+    "note": "clip.scale=1；输出像素密度 = 实测原生位图比例（不降采样）",
+    "pageCssW": 900,
+    "pageCssH": 2916,
+    "viewportW": 900,
+    "viewportH": 700,
+    "dpr": 1,
+    "nativeScale": 1,
+    "measuredFrom": {
+      "bitmap": [
+        900,
+        700
+      ],
+      "css": [
+        900,
+        700
+      ]
+    },
+    "outputScale": 1,
+    "downsampled": false
+  },
+  "composition": {
+    "canvasW": 1110,
+    "canvasH": 2916,
+    "outScale": 1,
+    "gaps": [
+      {
+        "from": 700,
+        "to": 2916
+      }
+    ],
+    "overlaps": [
+      {
+        "from": 243,
+        "to": 369
+      },
+      {
+        "from": 243,
+        "to": 369
+      },
+      {
+        "from": 293,
+        "to": 419
+      },
+      {
+        "from": 293,
+        "to": 419
+      }
+    ],
+    "notes": []
+  },
+  "frames": [
+    {
+      "k": "region-frame",
+      "y": 0,
+      "clip": {
+        "x": 390,
+        "y": 243,
+        "width": 510,
+        "height": 126,
+        "scale": 1
+      },
+      "bmp": {
+        "w": 510,
+        "h": 126
+      }
+    },
+    {
+      "k": "region-frame",
+      "y": 50,
+      "clip": {
+        "x": 390,
+        "y": 243,
+        "width": 510,
+        "height": 126,
+        "scale": 1
+      },
+      "bmp": {
+        "w": 510,
+        "h": 126
+      }
+    },
+    {
+      "k": "region-frame",
+      "y": 0,
+      "clip": {
+        "x": 390,
+        "y": 243,
+        "width": 510,
+        "height": 126,
+        "scale": 1
+      },
+      "bmp": {
+        "w": 510,
+        "h": 126
+      }
+    },
+    {
+      "k": "region-frame",
+      "y": 50,
+      "clip": {
+        "x": 390,
+        "y": 243,
+        "width": 510,
+        "height": 126,
+        "scale": 1
+      },
+      "bmp": {
+        "w": 510,
+        "h": 126
+      }
+    }
+  ]
+}
