@@ -142,3 +142,35 @@ manifest.json             background.type = "module"，版本 3.0.0
 - 内部滚动容器 / 左右分栏 / 横向滚动的可靠采集（`page-regions` 产品化）。
 - 虚拟列表的推进校验与 `incomplete` 语义收紧。
 - ChatGPT 人工验收。
+
+---
+
+# 阶段二交接（完整滚动空间采集）
+
+## 变更
+
+| 文件 | 说明 |
+| --- | --- |
+| `src/scroll-2d.js` | **新增**：二维滚动引擎。`captureVisibleTab` → 按实测 `bitmapScale` 裁 `effectiveClipRect` → 按**实际** `scrollLeft/Top` 映射；多区域独立采集并在原始布局位置合成；固定顶部/底部/底部静态条各补画一次 |
+| `src/native-document.js` | R01/R02：`predictedBitmapScale` 统一推算；单块尺寸异常反推覆盖范围并标 `incomplete` |
+| `src/capture-controller.js` | R03/R04/R06：状态全透传、稳定后重新探测、多信号评分；区域引擎切到 `scroll-2d` |
+| `src/geometry.js` | `extractCss` 帧支持 `sourceCss`（修复覆盖层源矩形越界） |
+| `src/layout-probe.js` | 精简为只保留 `settleProbe`（旧区域/固定探测删除，避免两套语义） |
+| 删除 | `src/cdp-engine.js`、`src/region-engine.js` |
+| `test/acceptance-phase2.js` | 阶段二验收（10 组用例） |
+| `docs/screenshot-engine.md` | 重写为**唯一有效规范** |
+
+## 不变量（阶段二新增）
+
+1. 内部滚动帧**不得**用 CDP clip 采集（会改布局视口），必须 `captureVisibleTab` + 裁切。
+2. 帧坐标一律按**实际** `scrollLeft/Top` 计算，不用计划位置。
+3. 同一区域「未推进 + 内容未变」必须中止并标 `incomplete`；「推进了但内容相同」视为真实重复。
+4. 每个滚动区域独立采集，画布宽高取所有区域右沿/下沿的最大值。
+5. `extractCss` 覆盖层必须带 `sourceCss`，否则源矩形越界（已复现过）。
+6. 底部静态条（非 fixed）与固定底部一样，只保留一次。
+7. `captureVisibleTab` 限速 2 次/秒：620ms 间隔 + 配额退避重试。
+
+## 下一步
+
+- ChatGPT 人工验收（唯一未完成项）。
+- 虚拟列表的 `incomplete` 文案与「分段框选」引导可继续打磨。

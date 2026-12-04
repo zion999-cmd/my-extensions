@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T3 二维滚动</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font:16px/1.4 monospace}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column}
+  #bar{height:44px;background:#111;color:#fff;display:flex;align-items:center;padding:0 12px;flex:none}
+  #scroller{flex:1;overflow:auto;position:relative}
+  #grid{position:relative}
+  .cell{position:absolute;width:400px;height:300px;display:flex;align-items:center;justify-content:center;font:700 26px monospace;color:#fff}
+</style></head>
+<body><div id="app"><div id="bar">2D-SCROLL</div>
+<div id="scroller"><div id="grid"></div></div></div>
+<script>
+(() => {
+  const COLS = 6, ROWS = 5, W = 400, H = 300;
+  const grid = document.getElementById("grid");
+  grid.style.width = `${COLS * W}px`;
+  grid.style.height = `${ROWS * H}px`;
+  const frag = document.createDocumentFragment();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const d = document.createElement("div");
+    d.className = "cell";
+    d.style.left = `${c * W}px`; d.style.top = `${r * H}px`;
+    d.style.background = `hsl(${(c * 60 + r * 17) % 360} 60% 45%)`;
+    d.textContent = `R${r}C${c}`;
+    frag.appendChild(d);
+  }
+  grid.appendChild(frag);
+  window.__t2d = { cols: COLS, rows: ROWS, cellW: W, cellH: H };
+})();
+</script></body></html>

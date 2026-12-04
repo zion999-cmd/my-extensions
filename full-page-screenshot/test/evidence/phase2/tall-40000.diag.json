@@ -1,0 +1,326 @@
+{
+  "sessionId": "smx97i10o7n9q4",
+  "startedAt": "2026-12-04T16:37:01.224Z",
+  "finishedAt": "2026-12-04T16:37:06.789Z",
+  "extensionVersion": "4.0.0",
+  "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
+  "tab": {
+    "id": 363513098,
+    "url": "http://localhost:8720/test/tall-page.html",
+    "title": "超长页面（分块验证）"
+  },
+  "engine": "native-document",
+  "engineReason": "文档可滚动 → 原生整页截图（Page.captureScreenshot）",
+  "coordinateSystem": {
+    "note": "Native First：clip.scale 由实测位图校准，输出保留原生像素",
+    "cssWidth": 1200,
+    "cssHeight": 40000,
+    "dpr": 1,
+    "probeScale1": 1,
+    "captureScale": 1,
+    "calibration": "scale=1 时位图已等于原生密度，clip.scale 取 1"
+  },
+  "structure": {
+    "viewport": {
+      "w": 1200,
+      "h": 800
+    },
+    "dpr": 1,
+    "browserZoom": 1,
+    "document": {
+      "clientHeight": 800,
+      "clientWidth": 1200,
+      "height": 40000,
+      "scrollX": 0,
+      "scrollY": 0,
+      "scrollableX": false,
+      "scrollableY": true,
+      "width": 1200
+    },
+    "regions": [],
+    "fixed": []
+  },
+  "plan": [
+    {
+      "cssY": 0,
+      "cssHeight": 8192,
+      "scale": 1
+    },
+    {
+      "cssY": 8192,
+      "cssHeight": 8192,
+      "scale": 1
+    },
+    {
+      "cssY": 16384,
+      "cssHeight": 8192,
+      "scale": 1
+    },
+    {
+      "cssY": 24576,
+      "cssHeight": 8192,
+      "scale": 1
+    },
+    {
+      "cssY": 32768,
+      "cssHeight": 7232,
+      "scale": 1
+    }
+  ],
+  "frames": [
+    {
+      "kind": "native-block",
+      "clip": {
+        "x": 0,
+        "y": 0,
+        "width": 1200,
+        "height": 8192,
+        "scale": 1
+      },
+      "bitmap": {
+        "w": 1200,
+        "h": 8192
+      },
+      "ms": 389
+    },
+    {
+      "kind": "native-block",
+      "clip": {
+        "x": 0,
+        "y": 8192,
+        "width": 1200,
+        "height": 8192,
+        "scale": 1
+      },
+      "bitmap": {
+        "w": 1200,
+        "h": 8192
+      },
+      "ms": 288
+    },
+    {
+      "kind": "native-block",
+      "clip": {
+        "x": 0,
+        "y": 16384,
+        "width": 1200,
+        "height": 8192,
+        "scale": 1
+      },
+      "bitmap": {
+        "w": 1200,
+        "h": 8192
+      },
+      "ms": 250
+    },
+    {
+      "kind": "native-block",
+      "clip": {
+        "x": 0,
+        "y": 24576,
+        "width": 1200,
+        "height": 8192,
+        "scale": 1
+      },
+      "bitmap": {
+        "w": 1200,
+        "h": 8192
+      },
+      "ms": 255
+    },
+    {
+      "kind": "native-block",
+      "clip": {
+        "x": 0,
+        "y": 32768,
+        "width": 1200,
+        "height": 7232,
+        "scale": 1
+      },
+      "bitmap": {
+        "w": 1200,
+        "h": 7232
+      },
+      "ms": 289
+    }
+  ],
+  "composition": {
+    "canvasW": 1200,
+    "canvasH": 40000,
+    "outScale": 1,
+    "gaps": [],
+    "overlaps": [],
+    "notes": [],
+    "ops": [
+      {
+        "frameId": 0,
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 1200,
+          "h": 8192
+        },
+        "dest": {
+          "x": 0,
+          "y": 0,
+          "w": 1200,
+          "h": 8192
+        },
+        "cssY": 0,
+        "cssX": 0
+      },
+      {
+        "frameId": 1,
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 1200,
+          "h": 8192
+        },
+        "dest": {
+          "x": 0,
+          "y": 8192,
+          "w": 1200,
+          "h": 8192
+        },
+        "cssY": 8192,
+        "cssX": 0
+      },
+      {
+        "frameId": 2,
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 1200,
+          "h": 8192
+        },
+        "dest": {
+          "x": 0,
+          "y": 16384,
+          "w": 1200,
+          "h": 8192
+        },
+        "cssY": 16384,
+        "cssX": 0
+      },
+      {
+        "frameId": 3,
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 1200,
+          "h": 8192
+        },
+        "dest": {
+          "x": 0,
+          "y": 24576,
+          "w": 1200,
+          "h": 8192
+        },
+        "cssY": 24576,
+        "cssX": 0
+      },
+      {
+        "frameId": 4,
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 1200,
+          "h": 7232
+        },
+        "dest": {
+          "x": 0,
+          "y": 32768,
+          "w": 1200,
+          "h": 7232
+        },
+        "cssY": 32768,
+        "cssX": 0
+      }
+    ]
+  },
+  "output": {
+    "width": 1200,
+    "height": 40000,
+    "bytes": 5743772,
+    "mime": "image/png"
+  },
+  "coverage": {
+    "y": 40000,
+    "regions": [
+      {
+        "regionId": "main",
+        "x": {
+          "from": 0,
+          "to": 1200
+        },
+        "yCovered": 40000,
+        "height": 40000,
+        "gaps": []
+      }
+    ],
+    "gaps": 0
+  },
+  "degradation": [],
+  "errors": [],
+  "timings": {
+    "probe": 309,
+    "stabilize": 655,
+    "compose": 1477,
+    "total": 5565
+  },
+  "reprobe": {
+    "changed": false,
+    "before": {
+      "h": 40000,
+      "regions": 0
+    },
+    "after": {
+      "h": 40000,
+      "regions": 0
+    }
+  },
+  "mode": "document",
+  "stability": {
+    "stable": true,
+    "samples": 5,
+    "ms": 655,
+    "timeline": [
+      {
+        "t": 1796402221536,
+        "h": 40000,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402221702,
+        "h": 40000,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402221864,
+        "h": 40000,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402222029,
+        "h": 40000,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402222191,
+        "h": 40000,
+        "w": 1200,
+        "pending": 0,
+        "fonts": true
+      }
+    ]
+  }
+}

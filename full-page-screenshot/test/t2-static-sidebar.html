@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T5 静态侧栏 + 滚动正文</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font:16px/1.4 monospace}
+  #shell{position:fixed;inset:0;display:flex}
+  #side{width:300px;flex:none;background:rgb(30,60,120);color:#fff;padding:12px;font:14px/1.8 monospace}
+  #main{flex:1;overflow-y:auto;background:#fff}
+  .row{height:280px;display:flex;align-items:center;padding-left:20px;font:700 24px monospace}
+  .row:nth-child(odd){background:rgb(245,247,250)}
+  .mark{width:40px;height:40px;margin-right:16px;background:rgb(0,180,90)}
+</style></head>
+<body><div id="shell">
+  <aside id="side">SIDEBAR-STATIC<br>menu-1<br>menu-2<br>menu-3<br>menu-4<br>menu-5<br>menu-6</aside>
+  <main id="main"></main>
+</div>
+<script>
+(() => {
+  const main = document.getElementById("main");
+  let html = "";
+  for (let i = 0; i < 10; i++) html += `<div class="row"><span class="mark"></span>MAIN-${i}</div>`;
+  main.innerHTML = html;
+  window.__t5 = { rows: 10 };
+})();
+</script></body></html>

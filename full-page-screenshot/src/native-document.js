@@ -173,6 +173,8 @@ async function calibrateScale(cdp, cssW, cssH, dpr) {
     // 目标倍率：原生密度。若平台返回的位图已含 dpr，则 scale=1 时 measured≈dpr。
     // 实测比例与 dpr 若有偏差（<2% 视为一致），以实测为准。
     chosenScale: Math.max(1, Number((dpr / (measuredAtScale1 || 1)).toFixed(3))),
+    // 预测的「位图/css」倍率：由实测校准得出，后续所有设备像素推算都用它（R01）
+    predictedBitmapScale: Number(((measuredAtScale1 || 1) * Math.max(1, dpr / (measuredAtScale1 || 1))).toFixed(3)),
     note:
       Math.abs(measuredAtScale1 - dpr) / dpr < 0.02
         ? "scale=1 时位图已等于原生密度，clip.scale 取 1"
@@ -223,8 +225,10 @@ export async function captureNativeDocument(tabId, probe, ctx) {
       };
     }
 
-    const deviceH = cssHeight * calibrated.chosenScale;
-    const deviceW = cssWidth * calibrated.chosenScale;
+    // 用预测位图倍率（而不是 clip.scale）推算设备像素（R01）
+    const predicted = calibrated.predictedBitmapScale;
+    const deviceH = cssHeight * predicted;
+    const deviceW = cssWidth * predicted;
     const singleFits = deviceH <= SAFE_SINGLE_DEVICE_PX && deviceW <= LIMITS.maxCanvasDim;
 
     await runInPage(tabId, showPill, [
@@ -241,14 +245,31 @@ export async function captureNativeDocument(tabId, probe, ctx) {
         height: cssHeight,
         scale: calibrated.chosenScale,
       });
-      const expectedW = Math.round(cssWidth * calibrated.chosenScale);
-      const expectedH = Math.round(cssHeight * calibrated.chosenScale);
-      const mismatch = Math.abs(shot.bitmapWidth - expectedW) > 1 || Math.abs(shot.bitmapHeight - expectedH) > 1;
-      if (mismatch && diag) {
-        noteDegradation(diag, "位图尺寸与预期不符（已按实测尺寸输出）", {
-          expected: { w: expectedW, h: expectedH },
-          actual: { w: shot.bitmapWidth, h: shot.bitmapHeight },
-        });
+      const expectedW = Math.round(cssWidth * predicted);
+      const expectedH = Math.round(cssHeight * predicted);
+      /* R02：位图尺寸异常时不能只记日志就当成功。
+       * 用「实际位图 / 预测倍率」反推真实覆盖的 CSS 高度，验证是否覆盖整页；
+       * 覆盖不足则明确记为 incomplete，而不是返回完整状态。 */
+      const coveredCssH = shot.bitmapHeight / predicted;
+      const coveredCssW = shot.bitmapWidth / predicted;
+      const sizeMismatch = Math.abs(shot.bitmapWidth - expectedW) > 1 || Math.abs(shot.bitmapHeight - expectedH) > 1;
+      const coverageShort = cssHeight - coveredCssH > 2 || cssWidth - coveredCssW > 2;
+      if (sizeMismatch || coverageShort) {
+        if (diag) {
+          noteDegradation(diag, "单块位图与预期尺寸不符", {
+            expected: { w: expectedW, h: expectedH },
+            actual: { w: shot.bitmapWidth, h: shot.bitmapHeight },
+            coveredCss: { w: Math.round(coveredCssW), h: Math.round(coveredCssH) },
+            requestedCss: { w: cssWidth, h: cssHeight },
+          });
+        }
+      }
+      if (coverageShort && diag) {
+        diag.incomplete = {
+          reason: "单块截图未覆盖请求的页面范围（位图小于预期）",
+          coveredCss: { w: Math.round(coveredCssW), h: Math.round(coveredCssH) },
+          requestedCss: { w: cssWidth, h: cssHeight },
+        };
       }
       if (diag) {
         diag.frames.push({
@@ -280,6 +301,7 @@ export async function captureNativeDocument(tabId, probe, ctx) {
         single: true,
         rawBase64: shot.dataUrl.slice(shot.dataUrl.indexOf(",") + 1),
         stability: { stable: stability.stable },
+        incomplete: diag ? diag.incomplete || null : null,
         calibrated,
         notes: diag ? diag.degradation.map((d) => d.reason) : [],
       };
@@ -289,16 +311,16 @@ export async function captureNativeDocument(tabId, probe, ctx) {
     const { outScale, downsampled, boundedBy } = resolveOutputScale({
       cssWidth,
       cssHeight,
-      nativePixelScale: calibrated.chosenScale,
+      nativePixelScale: predicted,
       limits: LIMITS,
     });
     if (downsampled) {
-      noteDegradation(diag, `容量降级（${boundedBy}）`, { from: calibrated.chosenScale, to: outScale });
+      noteDegradation(diag, `容量降级（${boundedBy}）`, { from: predicted, to: outScale });
     }
     const blocks = planBlocks({
       cssHeight,
       cssWidth,
-      pixelScale: calibrated.chosenScale,
+      pixelScale: predicted,
       maxDevicePx: SAFE_SINGLE_DEVICE_PX,
     });
     if (diag) diag.plan = blocks.map((b) => ({ cssY: b.cssY, cssHeight: b.cssHeight, scale: calibrated.chosenScale }));

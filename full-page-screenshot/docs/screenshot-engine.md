@@ -1,189 +1,101 @@
-# 截屏引擎设计（v3.0.0）
+# 截屏引擎（当前有效规范 · v5.0.0 / 阶段二）
 
-本文记录 `full-page-screenshot` 从「靠参数试错」重写为分引擎架构的过程、根因与设计决策。
+> 本文是**唯一有效**的引擎规范。历史方案（v3.x 的 region-engine / cdp-engine、
+> 研究阶段的 PoC）已归档或删除，不再作为实现依据。
 
-## 1. 为什么要重写
+## 1. 两条主线
 
-v2.x 的失败模式不是「参数不对」，而是架构上把两件不同的事混成了一件：
+| 场景 | 引擎 | 采集方式 | 文件 |
+| --- | --- | --- | --- |
+| 文档本身可滚 | `native-document` | CDP `Page.getLayoutMetrics` + `Page.captureScreenshot`（单块直接返回原始 PNG） | `src/native-document.js` |
+| 主内容在内部容器 | `scroll-2d` | `chrome.tabs.captureVisibleTab` 逐帧 + 按真实 `scrollLeft/scrollTop` 映射 | `src/scroll-2d.js` |
 
-| 现象（用户实际反馈） | 真实根因 |
-| --- | --- |
-| 内容被放大、右侧被切 | 像素倍率与 `devicePixelRatio` 绑死，Retina 屏默认放大；同时横向溢出被 `overflow:hidden` 从 `scrollWidth` 里裁掉 |
-| 超长页面底部缺失 | 主动用 DOM 扫描结果「收敛」截取高度，静默丢弃页面区域 |
-| 全白图 | 把 `position:fixed; inset:0` 的 app shell 当成浮层隐藏了 |
-| ChatGPT 之类 SPA 无法截取 | 用「展开容器 + 改祖先样式」的 hack 伪造长页，虚拟列表内容根本不在 DOM 里 |
+引擎选择（`capture-controller.js::chooseEngine`）：
 
-结论：需要把「坐标」「探测」「截取」「合成」拆开，各自有明确契约。
+1. **稳定后**重新探测结构（异步渲染会改变高度/容器）；
+2. `document.scrollableY/X` → `native-document`（局部小容器**不得**劫持整页）；
+3. 否则按多信号评分（面积比、溢出比、内容元素数、是否居中）选候选，≥2 个信号成立才用 `scroll-2d`；
+4. 都不满足 → `native-document` 单块，并给出限制提示。
 
-## 2. 模块划分
+## 2. 坐标与像素（唯一口径）
 
-```
-src/layout-probe.js       只读探测：视口、文档滚动性、主滚动容器、渲染稳定、内容指纹
-src/geometry.js           纯函数：分块计划、输出倍率、合成计划（可在 Node 跑）
-src/cdp.js                CDP 生命周期、限速、超时、位图尺寸实测
-src/cdp-engine.js         引擎 A：文档滚动 → clip 分块一次成型
-src/scroll-engine.js      引擎 B：内部滚动容器 → 真实滚动逐屏截取
-src/compositor → geometry.renderComposition  统一合成（单块/多块同一算法）
-src/diagnostics.js        结构化诊断（可导出 JSON）
-src/capture-controller.js 引擎选择、生命周期、异常与还原
-background.js             薄路由：消息、PDF、可见区域、框选、角标
-```
-
-## 3. 引擎选择
-
-```
-probePage()  ──┬─ document.scrollable ────────────► cdp-blocks（不滚动页面，无接缝）
-               ├─ primary 容器可滚（含 overflow:hidden） ► scroll-element（真实滚动）
-               └─ 都不满足 ────────────────────────► cdp-blocks 单块
-```
-
-**关键决策：不再修改页面布局。** v2 会展开所有滚动容器、把 `position:fixed` 改成 `static`、
-放开祖先的 `height/overflow`——这既破坏原页面，也永远处理不好虚拟列表。v3 改为：
-
-- `cdp-blocks`：只做三件可逆小事（隐藏滚动条、暂停动画、可选隐藏浮层），不碰布局尺寸。
-- `scroll-element`：**真实滚动**容器（`overflow:hidden` 的容器同样可以用脚本 `scrollTop` 滚动），
-  每帧只截容器的可见矩形，按**实际** `scrollTop` 定位。
-
-## 4. 滚动截取的时序
-
-```
-for 每个横向趟（容器内容比可见区宽时）:
-  covered = 0; target = 0
-  while true:
-     scrollPrimary(target)            // 设置目标位置
-     waitStable(180ms)                // 两帧 rAF + 超时兜底（后台标签不触发 rAF）
-     state = readScroll()             // 读回实际 scrollTop / max / clientHeight
-     clip  = 容器矩形 ∩ 当前视口       // 每帧重测，视口变化也能自愈
-     fp    = frameFingerprint()        // 可见区内的文本/媒体统计
-     若 actual > covered + 1  → 目标回退到 covered 重试（补缺口）
-     若 连续 3 帧指纹不变      → 判定内容不再生成，中止并标记 incomplete
-     capture(clip)                    // captureBeyondViewport:false，避免改变视口
-     frames.push({ cssY: actual, cssHeight: clip.height, bitmap实测尺寸 })
-     covered = max(covered, actual + clip.height)
-     若 actual >= max 或 covered >= scrollHeight → break
-     target = covered                  // 下一帧紧接上一帧，零重叠
-```
-
-**为什么必须按实际 `scrollTop` 定位**：容器可能因 `scroll-snap`、虚拟列表高度变化、
-滚动被浏览器钳制而到不了计划位置。按计划位置拼接会产生错位/重复。
-
-**为什么必须每帧重测尺寸**：实测发现截图过程中容器的 `clientHeight` 会变
-（800 → 857，窗口被改大小 / 设备模拟掉线）。按旧尺寸取可见区会漏掉一段内容。
-
-**为什么 `captureBeyondViewport:false`**：`true` 时 Chrome 会临时把布局视口改成 clip 尺寸，
-`position:fixed` 的 app shell 会跟着重排，导致可见高度变化和内容错位。
-
-## 5. 虚拟滚动 / 无限加载
-
-虚拟列表只把视口附近的条目放进 DOM，滚过去的条目会被移除。v3 的处理：
-
-1. 每帧计算「可见区内容指纹」（叶子文本数 + 字符数）。
-2. 连续 3 帧指纹完全不变 → 判定「内容不再随滚动生成」，**中止**。
-3. 中止时写入 `incomplete: { reason, atCssY, covered, contentHeight }`。
-4. 预览页显示红色告警条：「本次截图不完整：… 已覆盖 8199 / 60000 px，这不是完整截图」。
-
-这条是硬要求：**不允许把部分截图伪装成完整截图**。
-
-## 6. 与旧版的对照
-
-| 维度 | v2.3.3 | v3.0.0 |
+| 名称 | 取值 | 用途 |
 | --- | --- | --- |
-| 坐标 | 假定位图 = CSS×dpr | 每帧实测位图尺寸，反推像素比并写诊断 |
-| 合成 | `Math.min(bitmap.width, width)` 裁源位图 | 完整源位图 → 目标矩形；单块/多块同一算法 |
-| 高度 | DOM 扫描后静默缩短 | 不缩短；由引擎覆盖范围决定，缺口/不完整显式报告 |
-| 页面改动 | 展开容器、改祖先 position/height/overflow | 只做可逆美化（滚动条/动画/浮层），不碰布局 |
-| SPA | 展开容器，虚拟内容仍是空白 | 真实滚动 + 内容指纹判定 + incomplete 标注 |
-| 诊断 | 一行尺寸文本 | 结构化 JSON（引擎、每块 clip/位图/滚动位置、缺口、降级原因），可导出 |
+| `cssPx` | 布局单位 | 几何、clip、目标矩形 |
+| `captureScale` | 由实测校准（`dpr / bitmapAtScale1`） | 传给 `clip.scale` |
+| `predictedBitmapScale` | `bitmapAtScale1 × captureScale`（实测） | 分块规划、容量预算、输出预算（**R01**） |
+| `bitmapScale` | `bitmapWidth / cssWidth`（2D 引擎用 `captureVisibleTab` 实测） | 裁切与映射 |
+| `outputScale` | = 实测原生倍率；仅超预算时 < 1 并标记 `downsampled` | 画布像素 |
 
-## 7. 仍存在的限制
+- 输出像素密度 = 原生位图密度，**不放大、不默认降采样**。
+- `browserZoom` 只写诊断（`chrome.tabs.getZoom`），**不参与几何计算**。
 
-- **横向 + 纵向同时超长**的面板：横向按容器可见宽度分趟，趟数多时较慢（每帧仍有 560ms 限速）。
-- **会话过期**：诊断与图像只保留最近 3 个会话。
-- **不可见区域**：标签页被切到后台时 Chrome 停止绘制，引擎会尝试拉回前台，失败则明确报错。
-- 框选截图只在当前视口内有效。
+## 3. 二维滚动模型（scroll-2d）
 
----
-
-# v3.0.1：保真与完整性整改
-
-## 1. 真实反馈（v3.0.0 上线后）
-
-1. **图像清晰度严重下降**
-2. **左右分栏页面的左侧完全丢失**
-3. **固定输入框在每个拼接区段重复出现**
-
-同时确认：v3.0.0 的 71/71 自动化测试**不能**作为功能验收通过的依据 —— 测试断言的是
-「输出宽 = 页面 CSS 宽（1:1）」，而这条断言本身就是错的。
-
-## 2. 根因
-
-### 2.1 清晰度：把「不放大」做成了「降到 1:1」
-
-`Page.captureScreenshot` 的 `clip.scale` 决定**出图像素密度**：
-
-| clip.scale | 位图宽（1000 CSS px 页面，Retina 2x） | 结果 |
-| --- | --- | --- |
-| 1 | 1000 px | 只有屏幕像素的一半 → **糊** |
-| dpr (=2) | 2000 px | 原生密度 → 清晰 |
-
-v3.0.0 为了「绝不放大」把 scale 恒定为 1，在 Retina 上等于主动丢掉一半像素。
-`devicePixelRatio` **已经包含**浏览器页面缩放，因此 `captureScale = dpr` 即可，
-不得再乘 `browserZoom`。
-
-### 2.2 左侧丢失：合成时位图错配
-
-`planComposition` 的 `frameIndex` 是它在**自己排序后**数组里的下标，而渲染端用
-「按 cssY 排序」的另一份数组去取位图 —— 两份顺序不同（左栏 cssX=0、右栏 cssX=420，
-按 cssY 排序时次序会变），于是左右栏的位图被互换/覆盖。
-
-修复：每帧带稳定 `id`，`planComposition` 原样透传 `frameId`，渲染端按 id 取位图。
-**这是「左侧内容完全消失」的直接原因**。
-
-### 2.3 固定元素重复：滚动引擎没有执行 hideFixed
-
-v3.0.0 的区域引擎（当时的 scroll-engine）根本没有调用 `prepareCapture({hideFixed})`，
-所以每一帧都把固定顶栏/底栏拍了进去；而 cdp-blocks 又在**第一块就把固定元素隐藏了**，
-导致固定元素一次都不出现（T03 实测 0 次）。
-
-修复：统一策略 ——
-1. 基准图（块 0）**保留**固定元素；
-2. 采集滚动帧/后续块时隐藏固定元素；
-3. 合成最后按 `extractCss` 从基准图**补画一次**固定顶部与固定底部。
-
-### 2.4 页面区域模型（左侧、静态栏）
-
-v3.0.0 只截 `primary scroller` 的矩形，输出宽度退化成容器宽度。v3.0.1 改为：
+每帧流程：
 
 ```
-PageViewport   页面尺寸（宽度 = max(scrollWidth, DOM 内容右沿)）
-ScrollRegion   所有可滚/被裁容器（左右分栏各一个，去重嵌套）
-FixedRegion    固定元素（顶部/底部各补画一次）
-StaticRegion   其余静态内容（由整页基准图承载，只出现一次）
+1. setRegionScroll(target)      设置目标位置
+2. waitStable(200ms)            两帧 rAF + 超时兜底（后台标签不触发 rAF）
+3. readRegion2D(index)          读回实际 scrollLeft/scrollTop、容器矩形、可见矩形
+4. captureVisibleTab            完整视口原生 PNG（不裁剪、不改布局视口）
+5. 按 bitmapScale 裁出 effectiveClipRect
+6. 帧的 cssX/cssY = 容器 rect.left/top + **实际** scrollLeft/Top
+7. 帧的 cssWidth/Height 裁到容器内容范围内（越界不撑大画布）
 ```
 
-合成画布高度 = `max(区域顶部 + 该区域展开高度) + 底部固定区`，
-每个区域按**自己的 x 偏移**摆放，纵向按**实际 scrollTop** 摆放。
+- 支持纵向、横向、横纵同时；每个区域**独立采集**并在原始布局位置合成。
+- 滚动位置未推进且内容指纹未变 → 中止该区域并标 `incomplete`（不重复拼接）。
+- 内容指纹相同但位置确实推进 → 判定为真实重复内容（允许）。
+- `captureVisibleTab` 限速 2 次/秒：固定 620ms 间隔 + 配额错误退避重试。
 
-### 2.5 虚拟滚动误判
+## 4. 页面语义（合成顺序）
 
-v3.0.0 用「可见区元素数 + 字符数」相等就判定内容不再生成 → 节点复用场景误判。
-v3.0.1：**不再因此中止**。只有滚动到上限或达到 MAX_STEPS（资源保护）才停，
-未覆盖完则 `incomplete`。
+```
+layer 0  base      初始视口整屏（含静态侧栏、静态顶栏）
+layer 1  regions   各滚动区域按真实滚动位置展开
+layer 2  overlays  固定顶部 / 固定底部 / 底部静态条：各补画一次
+```
 
-### 2.6 末帧越界
+- 静态区域只出现一次（由 base 承载）。
+- 固定元素在采集帧期间用 `opacity:0` 隐藏（可逆），合成时从 base 按 `extractCss` 补画。
+- `extractCss` 帧必须带 `sourceCss`（base 的 CSS 尺寸），否则源矩形会越界（已验证缺陷）。
+- 不得为了去除固定元素而丢失正文。
 
-区域底部可能超出视口（容器比可视区高）。v3.0.0 只用视口内的 clip，最后一条
-永远缺 `clientHeight - clipHeight`（实测 T04 差 43px、T05 差 257px）。
-v3.0.1：末帧在必要时用 `beyondViewport: true` 越界采集一次，并记入诊断。
+## 5. 容量与分块
 
-## 3. 与 v3.0.0 的差异清单
-
-| 项 | v3.0.0 | v3.0.1 |
+| 限制 | 值 | 依据 |
 | --- | --- | --- |
-| 输出密度 | 恒 1:1（Retina 上糊） | = 实测原生位图比（Retina 2x / 3x），只在超预算时降采样并披露 |
-| clip.scale | 1 | `dpr`（不乘 zoom） |
-| 合成帧映射 | 按下标（会错配） | 按稳定 `id` |
-| 布局 | 只截 primary 容器 | 整页基准 + 多区域，宽度不退化 |
-| 固定元素 | 区域引擎完全不处理 | 基准保留一次 + 帧内隐藏 + 合成补画 |
-| 虚拟列表 | 摘要相同即中止 | 不中止；达到上限才停并标 incomplete |
-| 末帧 | 视口内截取（差一条） | 必要时越界采集 |
+| 单块设备像素高 | 8192 | 16384 附近会显著变慢/重复 |
+| 画布单边 | 65000 | Chrome ~65535 |
+| 画布面积 | 2.6 亿 px | Chrome ~2.68 亿 |
+| 输出像素 | 2.6 亿 px | 编码与内存 |
+
+超限 → 等比缩小（`downsampled: true`，预览页标注），**禁止裁剪**。
+
+## 6. 状态与诊断
+
+- `incomplete`：未覆盖完（虚拟列表 / 推进失败 / 容量上限），预览页红色告警，禁止当作完整。
+- `limitation`：路径限制（横向溢出、未识别容器），预览页黄色注意。
+- `stability`：稳定采样时间线（≥3 次一致 + ≥600ms + 字体/图片就绪）。
+- 诊断 JSON 完整落盘：`coordinateSystem / structure / stability / regions / frames / plan / composition / degradation / errors / timings`。
+- 默认不采集原始帧；`debugBundle` 显式开启才保存（用于图像 Replay）。
+
+## 7. 缺陷记录（已关闭）
+
+| 编号 | 内容 | 处理 |
+| --- | --- | --- |
+| R01 | 用 `chosenScale` 代替实际位图倍率 | 统一 `predictedBitmapScale` 用于分块/容量/输出 |
+| R02 | 单块尺寸异常只记日志就当成功 | 反推实际覆盖范围，不足则 `incomplete` |
+| R03 | 多块路径丢 stability/limitation/incomplete | 两条路径都透传 |
+| R04 | 用首帧结构选引擎 | 稳定后重新探测，变化记 `reprobe` |
+| R05 | cleanup 未 await | 全部 `await`，成功/失败/取消都执行 |
+| R06 | 单一面积阈值 | 多信号评分，≥2 信号成立 |
+| R07 | 文档冲突、多套实现并存 | 删除 `cdp-engine.js` / `region-engine.js`，本文为唯一规范 |
+
+## 8. 已知限制（阶段二范围外）
+
+- 虚拟列表：仅采集渲染出来的内容，未覆盖完标 `incomplete`。
+- 网站响应式主动隐藏（不可滚动）的内容：明确提示，不修改页面布局。
+- ChatGPT 长对话：待人工验收。
+- 不做 SVG 专用导出（研究阶段已验证可行，未产品化）。

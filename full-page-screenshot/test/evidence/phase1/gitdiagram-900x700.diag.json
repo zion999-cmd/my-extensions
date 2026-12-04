@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx968cqupiofd",
-  "startedAt": "2026-12-04T16:01:30.246Z",
-  "finishedAt": "2026-12-04T16:01:31.740Z",
-  "extensionVersion": "3.0.1",
+  "sessionId": "smx97iolh4ky5q",
+  "startedAt": "2026-12-04T16:37:31.781Z",
+  "finishedAt": "2026-12-04T16:37:33.571Z",
+  "extensionVersion": "4.0.0",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 920688269,
+    "id": 1233761937,
     "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
     "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
   },
@@ -31,16 +31,19 @@
       "clientHeight": 700,
       "clientWidth": 900,
       "height": 2916,
-      "scrollLeft": 0,
-      "scrollTop": 0,
-      "scrollable": true,
-      "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)",
+      "scrollX": 0,
+      "scrollY": 0,
+      "scrollableX": false,
+      "scrollableY": true,
       "width": 900
     },
     "regions": [
       {
         "clientHeight": 126,
         "clientWidth": 720,
+        "ink": 0,
+        "overflowX": 0,
+        "overflowY": 50,
         "rect": {
           "bottom": 426.9375,
           "height": 125.9375,
@@ -51,8 +54,16 @@
         },
         "scrollHeight": 176,
         "scrollWidth": 720,
-        "userScrollable": false,
-        "visibleArea": 90675
+        "scrollableX": false,
+        "scrollableY": true,
+        "viewportRect": {
+          "height": 125.9375,
+          "left": 90,
+          "top": 301,
+          "width": 720
+        },
+        "visibleX": 720,
+        "visibleY": 125.9375
       }
     ],
     "fixed": []
@@ -72,7 +83,7 @@
         "w": 900,
         "h": 2916
       },
-      "ms": 238
+      "ms": 196
     }
   ],
   "composition": {
@@ -86,7 +97,7 @@
   "output": {
     "width": 900,
     "height": 2916,
-    "bytes": 212217,
+    "bytes": 212199,
     "mime": "image/png"
   },
   "coverage": {
@@ -98,11 +109,22 @@
   "degradation": [],
   "errors": [],
   "timings": {
-    "probe": 14,
+    "probe": 351,
     "stabilize": 660,
-    "captureSingle": 238,
-    "compose": 0,
-    "total": 1494
+    "captureSingle": 196,
+    "compose": 1,
+    "total": 1789
+  },
+  "reprobe": {
+    "changed": false,
+    "before": {
+      "h": 2916,
+      "regions": 1
+    },
+    "after": {
+      "h": 2916,
+      "regions": 1
+    }
   },
   "mode": "document",
   "stability": {
@@ -111,35 +133,35 @@
     "ms": 660,
     "timeline": [
       {
-        "t": 1796400090266,
+        "t": 1796402252140,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796400090430,
+        "t": 1796402252304,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796400090596,
+        "t": 1796402252469,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796400090760,
+        "t": 1796402252634,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796400090925,
+        "t": 1796402252798,
         "h": 2916,
         "w": 900,
         "pending": 0,

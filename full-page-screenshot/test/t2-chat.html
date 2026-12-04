@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T6 聊天布局（固定输入框）</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font:16px/1.4 monospace}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;background:#f7f7f8}
+  #hdr{height:56px;background:rgb(255,0,120);color:#fff;display:flex;align-items:center;padding:0 16px;font:700 20px monospace;flex:none;z-index:3}
+  #list{flex:1;overflow-y:auto;padding:12px}
+  .msg{height:200px;margin-bottom:12px;border-radius:10px;padding:12px;background:#fff;border:1px solid #ddd;font:700 22px monospace}
+  #input{height:88px;background:rgb(0,200,220);display:flex;align-items:center;justify-content:center;font:700 20px monospace;flex:none;z-index:3}
+</style></head>
+<body><div id="app">
+  <div id="hdr">CHAT-HEADER-FIXED</div>
+  <div id="list"></div>
+  <div id="input">INPUT-FIXED-BOTTOM</div>
+</div>
+<script>
+(() => {
+  const list = document.getElementById("list");
+  let html = "";
+  for (let i = 0; i < 12; i++) html += `<div class="msg">MSG-${String(i).padStart(2,"0")}</div>`;
+  list.innerHTML = html;
+  window.__t6 = { msgs: 12 };
+})();
+</script></body></html>

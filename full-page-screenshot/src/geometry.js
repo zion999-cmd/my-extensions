@@ -121,9 +121,13 @@ export function planComposition({ frames, cssWidth, totalCssHeight, outScale = 1
     const frameCssW = f.cssWidth || cssWidth;
     const frameCssH = f.cssHeight || 1;
 
-    // 实测位图比例（用于诊断与「是否需要重采样」判断）
-    const measuredX = bw / Math.max(1, frameCssW);
-    const measuredY = bh / Math.max(1, frameCssH);
+    /* 实测位图比例（用于诊断与 extractCss 的源矩形换算）。
+     * 注意：extractCss 帧的位图是**整张基准图**，其比例必须按基准图的 CSS 尺寸算，
+     * 不能按覆盖层自身的高度算（否则源矩形会越界，画出来是空白）。 */
+    const sourceCssW = (f.sourceCss && f.sourceCss.width) || frameCssW;
+    const sourceCssH = (f.sourceCss && f.sourceCss.height) || frameCssH;
+    const measuredX = bw / Math.max(1, sourceCssW);
+    const measuredY = bh / Math.max(1, sourceCssH);
 
     // 目标矩形：按绝对 CSS 坐标 × outScale 摆放
     const destX = Math.round((f.cssX || 0) * outScale);

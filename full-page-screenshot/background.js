@@ -5,8 +5,8 @@
  *   layout-probe.js       页面结构与滚动容器探测（只读）
  *   geometry.js           坐标体系与合成几何（纯函数，可在 Node 跑）
  *   cdp.js                CDP 生命周期、限速、超时、位图实测
- *   cdp-engine.js         普通文档分块截取
- *   scroll-engine.js      内部滚动容器真实滚动截取
+ *   native-document.js    普通文档原生整页（阶段一主线）
+ *   scroll-2d.js          内部滚动容器二维真实滚动（阶段二主线）
  *   capture-controller.js 引擎选择、生命周期、归一化合成
  *   diagnostics.js        结构化诊断（可导出 JSON）
  *
@@ -29,7 +29,7 @@ import {
 } from "./src/cdp.js";
 import { resolveOutputScale } from "./src/geometry.js";
 import { exportDiagnostics, getDiagnostics } from "./src/diagnostics.js";
-import { showPill, setPillVisible } from "./src/layout-probe.js";
+import { showPill, setPillVisible } from "./src/scroll-2d.js";
 
 /* ───────────────────────────── PDF 导出 ───────────────────────────── */
 

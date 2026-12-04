@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T2 横向滚动</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font:16px/1.4 monospace}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column}
+  #bar{height:50px;background:#111;color:#fff;display:flex;align-items:center;padding:0 12px;flex:none}
+  #scroller{flex:1;overflow:auto;position:relative}
+  #track{position:relative;height:100%}
+  .col{position:absolute;top:0;height:100%;width:400px;display:flex;align-items:flex-start;padding:12px;font:700 28px monospace;color:#fff}
+  .edge-l{position:absolute;left:0;top:0;width:20px;height:100%;background:rgb(0,200,0);z-index:5}
+  .edge-r{position:absolute;top:0;width:20px;height:100%;background:rgb(255,0,255);z-index:5}
+</style></head>
+<body><div id="app"><div id="bar">HORIZONTAL-SCROLL</div>
+<div id="scroller"><div id="track"></div></div></div>
+<script>
+(() => {
+  const COLS = 8, W = 400;
+  const track = document.getElementById("track");
+  track.style.width = `${COLS * W}px`;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < COLS; i++) {
+    const d = document.createElement("div");
+    d.className = "col";
+    d.style.left = `${i * W}px`;
+    d.style.background = `hsl(${(i * 45) % 360} 65% 45%)`;
+    d.textContent = `COL-${i}`;
+    frag.appendChild(d);
+  }
+  const l = document.createElement("div"); l.className = "edge-l"; frag.appendChild(l);
+  const r = document.createElement("div"); r.className = "edge-r"; r.style.left = `${COLS * W - 20}px`; frag.appendChild(r);
+  track.appendChild(frag);
+  window.__t2h = { cols: COLS, colW: W, totalW: COLS * W };
+})();
+</script></body></html>

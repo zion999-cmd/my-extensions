@@ -1,0 +1,241 @@
+{
+  "at": "2026-12-04T16:37:18.264Z",
+  "total": 39,
+  "failed": 0,
+  "results": [
+    {
+      "t": "T1",
+      "name": "900x700 原生像素宽",
+      "ok": true,
+      "detail": "900 vs 900"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 完整高度",
+      "ok": true,
+      "detail": "2916 vs 2916"
+    },
+    {
+      "t": "T1",
+      "name": "900x700 非 incomplete",
+      "ok": true,
+      "detail": "完整"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 原生像素宽",
+      "ok": true,
+      "detail": "1440 vs 1440"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 完整高度",
+      "ok": true,
+      "detail": "3542 vs 3542"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900 非 incomplete",
+      "ok": true,
+      "detail": "完整"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 原生像素宽",
+      "ok": true,
+      "detail": "2880 vs 2880"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 完整高度",
+      "ok": true,
+      "detail": "7084 vs 7084"
+    },
+    {
+      "t": "T1",
+      "name": "1440x900@2x 非 incomplete",
+      "ok": true,
+      "detail": "完整"
+    },
+    {
+      "t": "T2",
+      "name": "输出宽度覆盖 8 列（≥3200）",
+      "ok": true,
+      "detail": "3224"
+    },
+    {
+      "t": "T2",
+      "name": "左边界标记存在",
+      "ok": true,
+      "detail": "[0,200,0]"
+    },
+    {
+      "t": "T2",
+      "name": "右边界标记存在（横向完整采集）",
+      "ok": true,
+      "detail": "x=3199"
+    },
+    {
+      "t": "T2",
+      "name": "内容宽度完整（≥3224）",
+      "ok": true,
+      "detail": "3224"
+    },
+    {
+      "t": "T2",
+      "name": "8 列颜色带全部存在",
+      "ok": true,
+      "detail": "8/8"
+    },
+    {
+      "t": "T2",
+      "name": "非 incomplete",
+      "ok": true,
+      "detail": "完整"
+    },
+    {
+      "t": "T3",
+      "name": "宽度覆盖 6 列（≥2400）",
+      "ok": true,
+      "detail": "2400"
+    },
+    {
+      "t": "T3",
+      "name": "高度覆盖 5 行（≥1500）",
+      "ok": true,
+      "detail": "1544"
+    },
+    {
+      "t": "T3",
+      "name": "30 个网格单元全部有内容",
+      "ok": true,
+      "detail": "30/30"
+    },
+    {
+      "t": "T3",
+      "name": "非 incomplete",
+      "ok": true,
+      "detail": "完整"
+    },
+    {
+      "t": "T4",
+      "name": "两个区域被采集",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "t": "T4",
+      "name": "画布高度覆盖左栏（3000px 内容）",
+      "ok": true,
+      "detail": "2560"
+    },
+    {
+      "t": "T4",
+      "name": "左栏 8 行内容",
+      "ok": true,
+      "detail": "8/8"
+    },
+    {
+      "t": "T4",
+      "name": "右栏 5 行内容",
+      "ok": true,
+      "detail": "5/5"
+    },
+    {
+      "t": "T5",
+      "name": "静态侧栏存在且只出现 1 块",
+      "ok": true,
+      "detail": "1 段"
+    },
+    {
+      "t": "T5",
+      "name": "正文 10 行完整",
+      "ok": true,
+      "detail": "10/10"
+    },
+    {
+      "t": "T6",
+      "name": "固定头部只出现 1 次",
+      "ok": true,
+      "detail": "1 段"
+    },
+    {
+      "t": "T6",
+      "name": "固定输入框只出现 1 次",
+      "ok": true,
+      "detail": "1 段"
+    },
+    {
+      "t": "T6",
+      "name": "消息区有内容",
+      "ok": true,
+      "detail": "18"
+    },
+    {
+      "t": "T6",
+      "name": "非 incomplete",
+      "ok": true,
+      "detail": "完整"
+    },
+    {
+      "t": "T7",
+      "name": "虚拟列表被识别为区域",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "t": "T7",
+      "name": "未因节点数/字数相同误判失败",
+      "ok": true,
+      "detail": "完整"
+    },
+    {
+      "t": "T7",
+      "name": "覆盖高度接近容器内容高",
+      "ok": true,
+      "detail": "9600/9600"
+    },
+    {
+      "t": "T8",
+      "name": "原生 2x 像素宽度",
+      "ok": true,
+      "detail": "2000 vs 2000"
+    },
+    {
+      "t": "T8",
+      "name": "未降采样",
+      "ok": true,
+      "detail": "scale=2"
+    },
+    {
+      "t": "T9",
+      "name": "高度完整 40000",
+      "ok": true,
+      "detail": "40000"
+    },
+    {
+      "t": "T9",
+      "name": "分块采集",
+      "ok": true,
+      "detail": "5 帧"
+    },
+    {
+      "t": "T9",
+      "name": "无缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "t": "T10",
+      "name": "图像 Replay 逐像素一致（2 帧 / 2 ops）",
+      "ok": true,
+      "detail": "diffBytes=0"
+    },
+    {
+      "t": "T10",
+      "name": "原始帧 SHA 校验通过",
+      "ok": true,
+      "detail": "0 problems"
+    }
+  ]
+}

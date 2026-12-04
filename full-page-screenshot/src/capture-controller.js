@@ -9,9 +9,9 @@
  *   5. 产出会话对象（给预览页）与结构化诊断
  */
 
-import { probeRegions } from "./layout-probe.js";
+import { settleProbe } from "./layout-probe.js";
 import { captureNativeDocument, engineName as nativeEngine } from "./native-document.js";
-import { captureRegions, engineName as regionEngine } from "./region-engine.js";
+import { captureScroll2D, probe2D, engineName as regionEngine } from "./scroll-2d.js";
 import { planComposition, renderComposition, resolveOutputScale, verifyBitmap, LIMITS } from "./geometry.js";
 import { activateTab, ensureForeground, runInPage, measureImage, blobToBase64 } from "./cdp.js";
 import {
@@ -65,18 +65,44 @@ function rememberSession(session) {
  * 评分（不是绝对规则，只用于排序/候选）：
  *   score = 可见面积比 × 2 + min(溢出 / 视口高, 1)
  */
+/**
+ * 区域评分（R06）：多信号加权，任何单一阈值都不作为绝对条件。
+ *   area     可见面积占视口比
+ *   overflow 溢出量 / 视口尺寸（取横纵较大者）
+ *   ink      容器内文本/媒体元素数（说明承载内容）
+ *   centered 是否贴近视口中心（主内容通常在中间）
+ * qualifies 需要**至少 2 个**信号达标，而不是"面积必须 ≥40%"。
+ */
 export function scoreRegion(region, vw, vh) {
   const r = region.rect || {};
   const visW = Math.max(0, Math.min((r.left || 0) + (r.width || 0), vw) - Math.max(r.left || 0, 0));
   const visH = Math.max(0, Math.min((r.top || 0) + (r.height || 0), vh) - Math.max(r.top || 0, 0));
   const areaRatio = (visW * visH) / Math.max(1, vw * vh);
-  const overflowRatio = Math.min(1, (region.scrollHeight - region.clientHeight) / Math.max(1, vh));
+  const overflowRatio = Math.min(
+    1,
+    Math.max((region.scrollHeight - region.clientHeight) / Math.max(1, vh), (region.scrollWidth - region.clientWidth) / Math.max(1, vw)),
+  );
+  const ink = region.ink || 0;
+  const centerX = (r.left || 0) + (r.width || 0) / 2;
+  const centerY = (r.top || 0) + (r.height || 0) / 2;
+  const centered = Math.abs(centerX - vw / 2) < vw * 0.35 && Math.abs(centerY - vh / 2) < vh * 0.35;
+
+  const signals = {
+    area: areaRatio >= 0.35,
+    overflow: overflowRatio >= 0.35,
+    ink: ink >= 3,
+    centered,
+  };
+  const hit = Object.values(signals).filter(Boolean).length;
+
   return {
     areaRatio,
     overflowRatio,
-    score: areaRatio * 2 + overflowRatio,
-    // 主内容容器的下限：至少覆盖 40% 视口，且溢出超过 40% 视口高
-    qualifies: areaRatio >= 0.4 && region.scrollHeight - region.clientHeight >= vh * 0.4,
+    ink,
+    signals,
+    score: areaRatio * 1.5 + overflowRatio * 1.2 + Math.min(1, ink / 20) * 0.6 + (centered ? 0.4 : 0),
+    // 至少两个信号成立才算「主内容容器」
+    qualifies: hit >= 2 && overflowRatio >= 0.2,
   };
 }
 
@@ -92,7 +118,8 @@ export function chooseEngine(probe) {
     (r) => r.scrollWidth - r.clientWidth > 40 && scoreRegion(r, vw, vh).areaRatio >= 0.4,
   );
 
-  if (probe.document.scrollable) {
+  const docScrollable = Boolean(probe.document.scrollableY || probe.document.scrollableX);
+  if (docScrollable) {
     const note =
       best && best.areaRatio >= 0.08
         ? `；另有 ${scored.length} 个局部滚动容器（最大占视口 ${(best.areaRatio * 100).toFixed(0)}%），不劫持整页截图`
@@ -168,7 +195,7 @@ export async function captureFullPage(tabId, options = {}) {
 
   const startedAt = Date.now();
   try {
-    const probe = await runInPage(tabId, probeRegions);
+    let probe = await runInPage(tabId, probe2D);
     if (!probe) throw new Error("无法探测页面结构");
     const zoom = await chrome.tabs.getZoom(tabId).catch(() => null);
     diag.structure = {
@@ -179,6 +206,19 @@ export async function captureFullPage(tabId, options = {}) {
       regions: probe.regions,
       fixed: probe.fixed,
     };
+
+    /* R04：先做一次稳定等待，再重新探测 —— 异步渲染（mermaid、图表、懒加载）
+     * 会改变高度与容器结构，用首帧结构选引擎会选错。 */
+    const before = { h: probe.document.height, regions: (probe.regions || []).length };
+    await runInPage(tabId, settleProbe, [1200]).catch(() => {});
+    const reprobed = await runInPage(tabId, probe2D).catch(() => null);
+    if (reprobed) {
+      const changed =
+        Math.abs(reprobed.document.height - before.h) > 4 ||
+        reprobed.regions.length !== before.regions;
+      probe = reprobed;
+      if (diag) diag.reprobe = { changed, before, after: { h: probe.document.height, regions: (probe.regions || []).length } };
+    }
 
     const selection = chooseEngine(probe);
     const { engine, reason } = selection;
@@ -195,7 +235,7 @@ export async function captureFullPage(tabId, options = {}) {
     const captured =
       engine === nativeEngine
         ? await captureNativeDocument(tabId, probe, ctx)
-        : await captureRegions(tabId, probe, ctx);
+        : await captureScroll2D(tabId, probe, ctx);
 
     if (selection.limitation) {
       noteDegradation(diag, selection.limitation, { engine: selection.mode });
@@ -316,6 +356,7 @@ async function composeSession({ tabId, captured, diag, options }) {
         contentHeight: cssHeight,
       } : null,
       limitation: captured.limitation || null,
+      stability: captured.stability || null,
       nativeScale: captured.pixelScale,
       downsampled: false,
       format: options.format === "jpeg" ? "jpeg" : "png",
@@ -344,6 +385,7 @@ async function composeSession({ tabId, captured, diag, options }) {
       regionId: f.regionId || "main",
       layer: f.layer || 0,
       extractCss: f.extractCss || null,
+      sourceCss: f.sourceCss || null,
     })),
     cssWidth,
     totalCssHeight: cssHeight,
@@ -413,6 +455,9 @@ async function composeSession({ tabId, captured, diag, options }) {
       regions: plan.regions || [],
       gaps: plan.gaps.length,
     },
+    stability: captured.stability || null,
+    limitation: captured.limitation || null,
+    incomplete: captured.incomplete || null,
     composition: {
       canvasW: plan.canvasW,
       canvasH: plan.canvasH,

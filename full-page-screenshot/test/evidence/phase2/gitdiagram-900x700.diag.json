@@ -1,0 +1,172 @@
+{
+  "sessionId": "smx97fx7ivwpac",
+  "startedAt": "2026-12-04T16:35:22.974Z",
+  "finishedAt": "2026-12-04T16:35:24.780Z",
+  "extensionVersion": "4.0.0",
+  "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
+  "tab": {
+    "id": 597564417,
+    "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
+    "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
+  },
+  "engine": "native-document",
+  "engineReason": "文档可滚动 → 原生整页截图（Page.captureScreenshot）；另有 1 个局部滚动容器（最大占视口 14%），不劫持整页截图",
+  "coordinateSystem": {
+    "note": "Native First：clip.scale 由实测位图校准，输出保留原生像素",
+    "cssWidth": 900,
+    "cssHeight": 2916,
+    "dpr": 1,
+    "probeScale1": 1,
+    "captureScale": 1,
+    "calibration": "scale=1 时位图已等于原生密度，clip.scale 取 1"
+  },
+  "structure": {
+    "viewport": {
+      "w": 900,
+      "h": 700
+    },
+    "dpr": 1,
+    "browserZoom": 1,
+    "document": {
+      "clientHeight": 700,
+      "clientWidth": 900,
+      "height": 2916,
+      "scrollX": 0,
+      "scrollY": 0,
+      "scrollableX": false,
+      "scrollableY": true,
+      "width": 900
+    },
+    "regions": [
+      {
+        "clientHeight": 126,
+        "clientWidth": 720,
+        "ink": 0,
+        "overflowX": 0,
+        "overflowY": 50,
+        "rect": {
+          "bottom": 426.9375,
+          "height": 125.9375,
+          "left": 90,
+          "right": 810,
+          "top": 301,
+          "width": 720
+        },
+        "scrollHeight": 176,
+        "scrollWidth": 720,
+        "scrollableX": false,
+        "scrollableY": true,
+        "viewportRect": {
+          "height": 125.9375,
+          "left": 90,
+          "top": 301,
+          "width": 720
+        },
+        "visibleX": 720,
+        "visibleY": 125.9375
+      }
+    ],
+    "fixed": []
+  },
+  "plan": [],
+  "frames": [
+    {
+      "kind": "native-single",
+      "clip": {
+        "x": 0,
+        "y": 0,
+        "width": 900,
+        "height": 2916,
+        "scale": 1
+      },
+      "bitmap": {
+        "w": 900,
+        "h": 2916
+      },
+      "ms": 208
+    }
+  ],
+  "composition": {
+    "canvasW": 900,
+    "canvasH": 2916,
+    "single": true,
+    "gaps": [],
+    "overlaps": [],
+    "notes": []
+  },
+  "output": {
+    "width": 900,
+    "height": 2916,
+    "bytes": 212553,
+    "mime": "image/png"
+  },
+  "coverage": {
+    "covered": 2916,
+    "contentHeight": 2916,
+    "gaps": 0,
+    "regions": []
+  },
+  "degradation": [],
+  "errors": [],
+  "timings": {
+    "probe": 355,
+    "stabilize": 665,
+    "captureSingle": 208,
+    "compose": 1,
+    "total": 1806
+  },
+  "reprobe": {
+    "changed": false,
+    "before": {
+      "h": 2916,
+      "regions": 1
+    },
+    "after": {
+      "h": 2916,
+      "regions": 1
+    }
+  },
+  "mode": "document",
+  "stability": {
+    "stable": true,
+    "samples": 5,
+    "ms": 665,
+    "timeline": [
+      {
+        "t": 1796402123342,
+        "h": 2916,
+        "w": 900,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402123506,
+        "h": 2916,
+        "w": 900,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402123670,
+        "h": 2916,
+        "w": 900,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402123835,
+        "h": 2916,
+        "w": 900,
+        "pending": 0,
+        "fonts": true
+      },
+      {
+        "t": 1796402123998,
+        "h": 2916,
+        "w": 900,
+        "pending": 0,
+        "fonts": true
+      }
+    ]
+  }
+}
