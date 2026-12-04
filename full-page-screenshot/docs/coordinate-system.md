@@ -65,3 +65,30 @@ v3 的处理：
 
 超限时 `resolveOutputScale` **等比缩小**并记录 `boundedBy`（dimension / area / pixels），
 `planComposition` 在仍超限时**抛错**而不是裁剪。
+
+---
+
+## 6. v3.0.1 修正：captureScale 与 outputPixelScale
+
+v3.0.0 把 `clip.scale` 恒定为 1，导致 Retina 屏只拿到 1x 位图（清晰度下降一半）。
+v3.0.1 明确两个不同的量：
+
+| 名称 | 取值 | 作用 |
+| --- | --- | --- |
+| `captureScale` | `devicePixelRatio` | 传给 `clip.scale`，决定 Chrome 出图的像素密度 |
+| `measuredBitmapScale` | `bitmapWidth / cssWidth` 实测 | 校验与合成基准 |
+| `outputPixelScale` | `measuredBitmapScale`（**不降采样**） | 画布像素 = CSS × 该值 |
+
+实测（`test/acceptance-e2e.js` T01 / T01b）：
+
+| 环境 | 页面 CSS 宽 | dpr | captureScale | 输出宽 |
+| --- | --- | --- | --- | --- |
+| 设备模拟 dpr=1 | 1000 | 1 | 1 | 1000 |
+| 设备模拟 dpr=2 | 1000 | 2 | 2 | 2000 |
+| 设备模拟 dpr=3 | 1000 | 3 | 3 | 3000 |
+| 真实缩放 80%（dpr 1.6） | 1250 | 1.6 | 1.6 | 2000 |
+| 真实缩放 125%（dpr 2.5） | 800 | 2.5 | 2.5 | 2000 |
+| 真实缩放 150%（dpr 3.0） | 667 | 3.0 | 3.0 | 1998（±3 取整） |
+
+**禁止**：把 `browserZoom` 再乘一次（`chrome.tabs.getZoom` 只写诊断）；
+**禁止**：靠提高页面 zoom / 改 CSS transform / 改布局来「实现高清」。

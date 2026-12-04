@@ -1,27 +1,33 @@
 /**
- * layout-probe.js — 页面结构与滚动容器探测
+ * layout-probe.js — 页面区域模型（v3.0.1）
  *
- * 铁律（P0-04）：本模块**只读**，绝不修改页面的 position / height / overflow。
- * 只允许写入一个用途明确的标记属性（data-fps-pill 等 UI 元素），且必须可还原。
+ * 模型：
+ *   PageViewport  视口与文档尺寸（CSS px）
+ *   ScrollRegion  可滚动/被裁剪的内容区域（可以有多个，左右分栏各自一个）
+ *   FixedRegion   固定元素（fixed/sticky），顶部/底部各只应出现一次
+ *   StaticRegion  其余静态布局（侧栏、外框），只出现一次
  *
- * 注入函数必须自包含：不能被 chrome.scripting.executeScript 序列化后依赖模块作用域。
+ * 铁律：
+ *   - 探测只读。
+ *   - 采集期间的隐藏/滚动都必须可逆，并在 finally 里恢复。
+ *   - 固定元素识别不能只看 position，还要验证「滚动后 viewport rect 是否变化」。
  */
 
-/* ─────────────────────────── 注入到页面执行的函数 ─────────────────────────── */
+/* ══════════════════════════ 注入函数（必须自包含） ══════════════════════════ */
 
-/** 探测页面结构与「主滚动容器」。只读。 */
-export function probePage() {
+/** 探测页面区域模型（只读） */
+export function probeRegions() {
   const de = document.documentElement;
   const body = document.body || {};
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
-  const docScrollH = Math.max(de.scrollHeight, body.scrollHeight || 0);
-  const docScrollW = Math.max(de.scrollWidth, body.scrollWidth || 0);
-  const docScrollable = docScrollH - de.clientHeight > 40;
+  const docH = Math.max(de.scrollHeight, body.scrollHeight || 0);
+  const docW = Math.max(de.scrollWidth, body.scrollWidth || 0);
+  const documentScrollable = docH - de.clientHeight > 40;
 
-  /** 候选滚动容器：可滚动、内容高于自身、可见面积占视口一定比例 */
-  const candidates = [];
+  /* ── 1. 滚动区域候选 ── */
+  const regions = [];
   let scanned = 0;
   for (const node of document.querySelectorAll("body *")) {
     if (scanned++ > 6000) break;
@@ -32,95 +38,337 @@ export function probePage() {
     } catch {
       continue;
     }
-    const userScrollable = /(auto|scroll|overlay)/.test(cs.overflowY);
+    const canScroll = /(auto|scroll|overlay)/.test(cs.overflowY);
     const clipped = cs.overflowY === "hidden";
-    if (!userScrollable && !clipped) continue;
-    const delta = node.scrollHeight - node.clientHeight;
-    if (delta < 40) continue;
-    // overflow:hidden 也能用脚本 scrollTop/scrollLeft 滚动（app shell、聊天区常见），
-    // 所以同样算作「可滚容器」，只是引擎会用程序化滚动而不是用户滚动。
-    const scrollableY = userScrollable || (clipped && delta >= 40);
+    if (!canScroll && !clipped) continue;
+
+    const deltaY = node.scrollHeight - node.clientHeight;
+    const deltaX = node.scrollWidth - node.clientWidth;
+    if (deltaY < 40 && deltaX < 40) continue;
+
     const rect = node.getBoundingClientRect();
-    const visibleW = Math.max(0, Math.min(rect.right, vw) - Math.max(rect.left, 0));
-    const visibleH = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0));
-    const visibleArea = visibleW * visibleH;
-    if (visibleArea < vw * vh * 0.15) continue; // 侧边小面板不当作主内容
-    candidates.push({
+    const visW = Math.max(0, Math.min(rect.right, vw) - Math.max(rect.left, 0));
+    const visH = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0));
+    if (visW * visH < vw * vh * 0.08) continue; // 侧边小面板不算
+
+    // 是否被另一个候选容器包含（嵌套时取外层，避免重复采集）
+    regions.push({
       node,
-      scrollable: scrollableY,
-      delta,
-      visibleArea,
       rect: {
-        top: rect.top + window.scrollY,
         left: rect.left + window.scrollX,
+        top: rect.top + window.scrollY,
         width: rect.width,
         height: rect.height,
       },
+      clientWidth: node.clientWidth,
       clientHeight: node.clientHeight,
-      scrollHeight: node.scrollHeight,
       scrollWidth: node.scrollWidth,
+      scrollHeight: node.scrollHeight,
+      userScrollable: canScroll,
+      visibleArea: visW * visH,
     });
   }
 
-  // 主滚动容器：可见面积最大、且内容确实更长；同类里取可见面积最大而不是 delta 最大
-  candidates.sort((a, b) => b.visibleArea - a.visibleArea);
-  const primary = candidates.find((c) => c.scrollable) || candidates[0] || null;
+  // 去掉被其它候选包含的（外层优先）
+  const filtered = regions.filter(
+    (r, i) =>
+      !regions.some(
+        (o, j) =>
+          j !== i &&
+          o.visibleArea > r.visibleArea &&
+          o.rect.left <= r.rect.left + 1 &&
+          o.rect.top <= r.rect.top + 1 &&
+          o.rect.right >= r.rect.right - 1 &&
+          o.rect.bottom >= r.rect.bottom - 1,
+      ),
+  );
 
-  // 记住引用，后续滚动用它（不写 DOM 标记，避免污染页面）
-  window.__fpsProbe = {
-    primary: primary ? primary.node : null,
-    candidates: candidates.map((c) => c.node),
+  filtered.sort((a, b) => b.visibleArea - a.visibleArea);
+
+  /* ── 2. 固定元素候选（position fixed/sticky，且不占满视口） ── */
+  const fixedCandidates = [];
+  let fs = 0;
+  for (const el of document.querySelectorAll("body *")) {
+    if (fs++ > 6000) break;
+    let cs;
+    try {
+      cs = getComputedStyle(el);
+    } catch {
+      continue;
+    }
+    if (cs.position !== "fixed" && cs.position !== "sticky") continue;
+    if (cs.display === "none" || cs.visibility === "hidden") continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) continue;
+    const bigArea = Math.min(r.width, vw) * Math.min(r.height, vh) >= vw * vh * 0.5;
+    if (bigArea) continue; // app shell 不是浮层
+    fixedCandidates.push({ node: el, rect: { left: r.left, top: r.top, width: r.width, height: r.height } });
+  }
+
+  window.__fpsRegions = {
+    regions: filtered.map((r) => r.node),
+    fixed: fixedCandidates.map((f) => f.node),
   };
 
-  const describe = (c) =>
-    c
-      ? {
-          scrollable: c.scrollable,
-          delta: c.delta,
-          rect: c.rect,
-          clientHeight: c.clientHeight,
-          scrollHeight: c.scrollHeight,
-          scrollWidth: c.scrollWidth,
-        }
-      : null;
+  const rectOf = (node) => {
+    const r = node.getBoundingClientRect();
+    return {
+      left: r.left + window.scrollX,
+      top: r.top + window.scrollY,
+      width: r.width,
+      height: r.height,
+      right: r.right + window.scrollX,
+      bottom: r.bottom + window.scrollY,
+    };
+  };
 
   return {
     vw,
     vh,
     dpr: window.devicePixelRatio || 1,
-    zoom: window.outerWidth ? window.outerWidth / window.innerWidth : 1,
     document: {
-      scrollHeight: docScrollH,
-      scrollWidth: docScrollW,
+      width: docW,
+      height: docH,
       clientWidth: de.clientWidth,
       clientHeight: de.clientHeight,
-      scrollable: docScrollable,
+      scrollable: documentScrollable,
       scrollTop: window.scrollY,
       scrollLeft: window.scrollX,
       title: document.title,
     },
-    primary: describe(primary),
-    candidateCount: candidates.length,
+    regions: filtered.map((r) => ({
+      rect: r.rect,
+      clientWidth: r.clientWidth,
+      clientHeight: r.clientHeight,
+      scrollWidth: r.scrollWidth,
+      scrollHeight: r.scrollHeight,
+      userScrollable: r.userScrollable,
+      visibleArea: r.visibleArea,
+    })),
+    fixed: fixedCandidates.map((f) => ({
+      rect: rectOf(f.node),
+      position: getComputedStyle(f.node).position,
+      tag: f.node.tagName,
+    })),
   };
 }
 
-/** 真实滚动主容器到目标位置，返回实际位置（只读 + 滚动，不改样式） */
-export function scrollPrimary(targetY) {
-  const state = window.__fpsProbe;
-  const el = state && state.primary ? state.primary : null;
-  if (el) {
-    el.scrollTop = targetY;
-    return { actual: el.scrollTop, max: el.scrollHeight - el.clientHeight, kind: "element" };
+/** 验证固定元素：滚动主区域后，viewport rect 是否变化 */
+export function verifyFixedBehavior(primaryIndex) {
+  const state = window.__fpsRegions;
+  if (!state) return { ok: false, reason: "未探测" };
+  const el = state.regions[primaryIndex] || state.regions[0] || null;
+
+  const rects = () =>
+    state.fixed.map((node) => {
+      const r = node.getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    });
+
+  const before = rects();
+  const prev = el ? el.scrollTop : window.scrollY;
+  if (el) el.scrollTop = Math.min(prev + 120, el.scrollHeight);
+  else window.scrollTo(0, window.scrollY + 120);
+  const after = rects();
+  if (el) el.scrollTop = prev;
+  else window.scrollTo(0, window.scrollY - 120);
+
+  const unchanged = before.map(
+    (b, i) => b[0] === after[i][0] && b[1] === after[i][1] && b[2] === after[i][2] && b[3] === after[i][3],
+  );
+  return { ok: true, unchanged, before, after };
+}
+
+/** 记录并设置所有滚动区域的初始位置 */
+export function resetScrolls() {
+  const state = window.__fpsRegions || { regions: [], fixed: [] };
+  const positions = [];
+  for (const node of state.regions) {
+    positions.push({ top: node.scrollTop, left: node.scrollLeft });
+    node.scrollTop = 0;
+    node.scrollLeft = 0;
   }
-  window.scrollTo(0, targetY);
+  const docScroll = { top: window.scrollY, left: window.scrollX };
+  window.scrollTo(0, 0);
+  window.__fpsScrollOrigin = { regions: positions, document: docScroll };
   return {
-    actual: window.scrollY,
-    max: document.documentElement.scrollHeight - window.innerHeight,
-    kind: "document",
+    regions: positions.map((p) => ({ top: p.top, left: p.left })),
+    document: docScroll,
   };
 }
 
-/** 等待渲染稳定：两帧 rAF（后台标签不触发 rAF，用超时兜底）+ 一次微任务 */
+/**
+ * 准备采集：隐藏滚动条、暂停动画；可选隐藏固定元素（**采集帧期间**）。
+ * app shell / 主内容容器永不隐藏。
+ */
+export function prepareCapture(options) {
+  const opts = options || {};
+  if (!document.querySelector("[data-fps-style='base']")) {
+    const style = document.createElement("style");
+    style.setAttribute("data-fps-style", "base");
+    style.textContent =
+      "html,body{scrollbar-width:none !important}" +
+      "html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !important}" +
+      "*,*::before,*::after{animation-play-state:paused !important;transition:none !important}";
+    document.documentElement.appendChild(style);
+  }
+
+  const state = window.__fpsRegions || { regions: [], fixed: [] };
+  if (opts.hideFixed !== false) {
+    for (const node of state.fixed) node.setAttribute("data-fps-fixed-hidden", "1");
+    if (!document.querySelector("[data-fps-style='hide']")) {
+      const hide = document.createElement("style");
+      hide.setAttribute("data-fps-style", "hide");
+      // 用 opacity 而不是 display：保持布局不变，避免内容位移
+      hide.textContent = "[data-fps-fixed-hidden]{opacity:0 !important;pointer-events:none !important}";
+      document.documentElement.appendChild(hide);
+    }
+  }
+
+  return {
+    hiddenFixed: opts.hideFixed !== false ? state.fixed.length : 0,
+    regionCount: state.regions.length,
+  };
+}
+
+/** 显示固定元素（用于补拍它们出现的唯一一次） */
+export function showFixedElements() {
+  document.querySelectorAll("[data-fps-fixed-hidden]").forEach((n) => n.removeAttribute("data-fps-fixed-hidden"));
+  const hide = document.querySelector("[data-fps-style='hide']");
+  if (hide) hide.remove();
+  return true;
+}
+
+/** 隐藏固定元素（采集滚动帧期间） */
+export function hideFixedElements() {
+  const state = window.__fpsRegions || { fixed: [] };
+  for (const node of state.fixed) node.setAttribute("data-fps-fixed-hidden", "1");
+  if (!document.querySelector("[data-fps-style='hide']")) {
+    const hide = document.createElement("style");
+    hide.setAttribute("data-fps-style", "hide");
+    hide.textContent = "[data-fps-fixed-hidden]{opacity:0 !important;pointer-events:none !important}";
+    document.documentElement.appendChild(hide);
+  }
+  return state.fixed.length;
+}
+
+/** 完整还原：滚动位置、注入样式、标记、气泡、懒加载属性 */
+export function restoreAll() {
+  const origin = window.__fpsScrollOrigin;
+  const state = window.__fpsRegions || { regions: [], fixed: [] };
+
+  document.querySelectorAll("[data-fps-style]").forEach((n) => n.remove());
+  document.querySelectorAll("[data-fps-fixed-hidden]").forEach((n) => n.removeAttribute("data-fps-fixed-hidden"));
+  document.querySelectorAll("[data-fps-pill]").forEach((n) => n.remove());
+
+  // 还原懒加载属性（warmLazyContent 会改 loading="lazy" → eager）
+  if (Array.isArray(window.__fpsLazyRestore)) {
+    for (const { node, loading } of window.__fpsLazyRestore) {
+      try {
+        if (loading) node.setAttribute("loading", loading);
+        else node.removeAttribute("loading");
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  window.__fpsLazyRestore = null;
+
+  if (origin) {
+    state.regions.forEach((node, i) => {
+      const pos = origin.regions[i];
+      if (pos) {
+        node.scrollTop = pos.top;
+        node.scrollLeft = pos.left;
+      }
+    });
+    window.scrollTo(origin.document.left || 0, origin.document.top || 0);
+  }
+  window.__fpsScrollOrigin = null;
+  window.__fpsRegions = null;
+  return true;
+}
+
+/** 滚动第 index 个区域到 (top,left)，返回实际值 */
+export function scrollRegion(payload) {
+  const { index, top, left } = payload;
+  const state = window.__fpsRegions;
+  const node = state && state.regions[index];
+  if (node) {
+    if (typeof top === "number") node.scrollTop = top;
+    if (typeof left === "number") node.scrollLeft = left;
+    return {
+      kind: "element",
+      scrollTop: node.scrollTop,
+      scrollLeft: node.scrollLeft,
+      maxTop: Math.max(0, node.scrollHeight - node.clientHeight),
+      maxLeft: Math.max(0, node.scrollWidth - node.clientWidth),
+      clientHeight: node.clientHeight,
+      clientWidth: node.clientWidth,
+      scrollHeight: node.scrollHeight,
+      scrollWidth: node.scrollWidth,
+    };
+  }
+  // 文档滚动
+  if (typeof top === "number") window.scrollTo(window.scrollX, top);
+  if (typeof left === "number") window.scrollTo(left, window.scrollY);
+  return {
+    kind: "document",
+    scrollTop: window.scrollY,
+    scrollLeft: window.scrollX,
+    maxTop: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+    maxLeft: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+    clientHeight: window.innerHeight,
+    clientWidth: window.innerWidth,
+    scrollHeight: document.documentElement.scrollHeight,
+    scrollWidth: document.documentElement.scrollWidth,
+  };
+}
+
+/** 读取第 index 个区域的矩形与滚动状态 */
+export function readRegion(index) {
+  const state = window.__fpsRegions;
+  const node = state && state.regions[index];
+  if (node) {
+    const r = node.getBoundingClientRect();
+    return {
+      kind: "element",
+      rect: {
+        left: r.left + window.scrollX,
+        top: r.top + window.scrollY,
+        width: r.width,
+        height: r.height,
+        right: r.right + window.scrollX,
+        bottom: r.bottom + window.scrollY,
+      },
+      viewportRect: { left: r.left, top: r.top, width: r.width, height: r.height },
+      scrollTop: node.scrollTop,
+      scrollLeft: node.scrollLeft,
+      maxTop: Math.max(0, node.scrollHeight - node.clientHeight),
+      maxLeft: Math.max(0, node.scrollWidth - node.clientWidth),
+      clientHeight: node.clientHeight,
+      clientWidth: node.clientWidth,
+      scrollHeight: node.scrollHeight,
+      scrollWidth: node.scrollWidth,
+    };
+  }
+  const de = document.documentElement;
+  return {
+    kind: "document",
+    rect: { left: 0, top: 0, width: window.innerWidth, height: de.scrollHeight, right: window.innerWidth, bottom: de.scrollHeight },
+    viewportRect: { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight },
+    scrollTop: window.scrollY,
+    scrollLeft: window.scrollX,
+    maxTop: Math.max(0, de.scrollHeight - window.innerHeight),
+    maxLeft: Math.max(0, de.scrollWidth - window.innerWidth),
+    clientHeight: window.innerHeight,
+    clientWidth: window.innerWidth,
+    scrollHeight: de.scrollHeight,
+    scrollWidth: de.scrollWidth,
+  };
+}
+
+/** 等待渲染稳定（后台标签不触发 rAF，用超时兜底） */
 export function waitStable(budgetMs) {
   return new Promise((resolve) => {
     let done = false;
@@ -134,77 +382,32 @@ export function waitStable(budgetMs) {
   });
 }
 
-/** 取当前可见区域的「内容指纹」，用于判断这一屏是否真的有新内容 */
-export function frameFingerprint() {
-  const state = window.__fpsProbe;
-  const el = state && state.primary ? state.primary : null;
-  const rect = el
-    ? el.getBoundingClientRect()
-    : { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
-
-  // 不截图，用 DOM 统计做轻量指纹：可见区域内带文本/媒体的元素数量 + 文本长度
-  const vw = window.innerWidth;
+/**
+ * 可见区域内容摘要：元素身份（tag+class+文本前 40 字）与相对位置。
+ * 不只用 items/chars —— 数量相同不代表内容相同。
+ */
+export function contentDigest(index) {
+  const state = window.__fpsRegions;
+  const node = state && state.regions[index];
+  const r = node ? node.getBoundingClientRect() : { top: 0, left: 0, width: innerWidth, height: innerHeight };
   const vh = window.innerHeight;
-  let items = 0;
-  let chars = 0;
+  const parts = [];
   let scanned = 0;
-  for (const node of document.querySelectorAll("body *")) {
-    if (scanned++ > 6000) break;
-    const r = node.getBoundingClientRect();
-    if (r.bottom < Math.max(0, rect.top) || r.top > Math.min(vh, rect.top + rect.height)) continue;
-    if (r.right < 0 || r.left > vw) continue;
-    if (r.width < 2 || r.height < 2) continue;
-    const isLeaf = node.childElementCount === 0;
-    if (isLeaf && (node.textContent || "").trim().length > 0) {
-      items += 1;
-      chars += node.textContent.trim().length;
-    } else if (["IMG", "CANVAS", "VIDEO", "SVG"].includes(node.tagName)) {
-      items += 1;
-    }
+  for (const el of document.querySelectorAll("body *")) {
+    if (scanned++ > 2500) break;
+    const rect = el.getBoundingClientRect();
+    if (rect.bottom < Math.max(0, r.top) || rect.top > Math.min(vh, r.top + r.height)) continue;
+    if (rect.right < Math.max(0, r.left) || rect.left > Math.min(innerWidth, r.left + r.width)) continue;
+    if (rect.width < 4 || rect.height < 4) continue;
+    const label = el.childElementCount === 0 ? (el.textContent || "").trim().slice(0, 40) : "";
+    parts.push(`${el.tagName}.${(el.className || "").toString().slice(0, 20)}|${label}|${Math.round(rect.left)},${Math.round(rect.top)}`);
+    if (parts.length >= 120) break;
   }
-  return { items, chars, scrollTop: el ? el.scrollTop : window.scrollY };
+  parts.sort();
+  return { count: parts.length, signature: parts.join(";") };
 }
 
-/** 当前主容器的实际滚动位置与上限 */
-export function readScroll() {
-  const state = window.__fpsProbe;
-  const el = state && state.primary ? state.primary : null;
-  if (el) {
-    return {
-      scrollTop: el.scrollTop,
-      scrollLeft: el.scrollLeft,
-      max: Math.max(0, el.scrollHeight - el.clientHeight),
-      clientHeight: el.clientHeight,
-      scrollHeight: el.scrollHeight,
-      scrollWidth: el.scrollWidth,
-      kind: "element",
-      rect: (() => {
-        const r = el.getBoundingClientRect();
-        return { top: r.top, left: r.left, width: r.width, height: r.height };
-      })(),
-    };
-  }
-  return {
-    scrollTop: window.scrollY,
-    scrollLeft: window.scrollX,
-    max: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
-    clientHeight: window.innerHeight,
-    scrollHeight: document.documentElement.scrollHeight,
-    kind: "document",
-    rect: { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight },
-  };
-}
-
-/** 还原滚动位置（成功 / 失败 / 取消都必须调用） */
-export function restoreScroll(positions) {
-  const state = window.__fpsProbe;
-  const el = state && state.primary ? state.primary : null;
-  if (el && positions && typeof positions.element === "number") el.scrollTop = positions.element;
-  if (positions && typeof positions.document === "number") window.scrollTo(0, positions.document);
-  return true;
-}
-
-/** 页内进度提示（截图期间弹窗已关闭，用户只能看到页面） */
+/** 页内进度气泡 */
 export function showPill(message) {
   let pill = document.querySelector("[data-fps-pill]");
   if (!pill) {
@@ -246,81 +449,7 @@ export function setPillVisible(visible) {
   });
 }
 
-export function removePill() {
-  document.querySelectorAll("[data-fps-pill]").forEach((n) => n.remove());
-  return true;
-}
-
-/**
- * 为「文档滚动」策略做的准备：只做**可逆**的最小改动。
- * - 隐藏滚动条（截图里不该出现滚动条）
- * - 关闭平滑滚动
- * - 可选：隐藏 fixed/sticky 浮层（app shell 永不隐藏）
- * 不改任何祖先的 height / overflow / position。
- */
-export function prepareDocument(options) {
-  const state = {
-    prevBehavior: document.documentElement.style.scrollBehavior,
-    scrollX: window.scrollX,
-    scrollY: window.scrollY,
-    hidden: [],
-  };
-
-  const style = document.createElement("style");
-  style.setAttribute("data-fps-style", "base");
-  style.textContent =
-    "html,body{scrollbar-width:none !important}" +
-    "html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !important}" +
-    "*,*::before,*::after{animation-play-state:paused !important;transition:none !important}";
-  document.documentElement.appendChild(style);
-  document.documentElement.style.scrollBehavior = "auto";
-
-  if (options && options.hideFixed !== false) {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    for (const el of document.querySelectorAll("body *")) {
-      if (state.hidden.length >= 200) break;
-      const cs = getComputedStyle(el);
-      if (cs.position !== "fixed" && cs.position !== "sticky") continue;
-      if (cs.display === "none" || cs.visibility === "hidden") continue;
-      const r = el.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4) continue;
-      // app shell（占满视口）不是浮层，绝不隐藏
-      const bigArea = Math.min(r.width, vw) * Math.min(r.height, vh) >= vw * vh * 0.5;
-      if (bigArea) continue;
-      el.setAttribute("data-fps-hidden", "1");
-      state.hidden.push(el);
-    }
-    if (state.hidden.length) {
-      const hide = document.createElement("style");
-      hide.setAttribute("data-fps-style", "hide");
-      hide.textContent = "[data-fps-hidden]{opacity:0 !important;pointer-events:none !important}";
-      document.documentElement.appendChild(hide);
-    }
-  }
-
-  window.__fpsDocState = state;
-  return { hidden: state.hidden.length, scrollX: state.scrollX, scrollY: state.scrollY };
-}
-
-/** 还原 prepareDocument 所做的全部改动 */
-export function restoreDocument() {
-  const state = window.__fpsDocState;
-  document.querySelectorAll("[data-fps-style]").forEach((n) => n.remove());
-  document.querySelectorAll("[data-fps-hidden]").forEach((n) => n.removeAttribute("data-fps-hidden"));
-  if (state) {
-    document.documentElement.style.scrollBehavior = state.prevBehavior || "";
-    window.scrollTo(state.scrollX || 0, state.scrollY || 0);
-  }
-  window.__fpsDocState = null;
-  document.querySelectorAll("[data-fps-pill]").forEach((n) => n.remove());
-  return true;
-}
-
-/**
- * 让懒加载内容进入加载状态并等待完成（只在文档滚动策略里用）。
- * 不改布局，只把 loading="lazy" 变 eager + 滚动一遍触发 IntersectionObserver。
- */
+/** 让懒加载图片进入加载并等待（记录原 loading 属性以便还原） */
 export function warmLazyContent(budgetMs) {
   const frame = () =>
     new Promise((resolve) => {
@@ -328,11 +457,16 @@ export function warmLazyContent(budgetMs) {
       setTimeout(resolve, 60);
     });
 
+  const restoreList = (window.__fpsLazyRestore = window.__fpsLazyRestore || []);
   const markEager = () => {
     let n = 0;
     for (const img of document.images) {
       if (img.complete) continue;
       if (!img.getAttribute("src") && !img.getAttribute("srcset")) continue;
+      if (!img.dataset.fpsLazyMarked) {
+        restoreList.push({ node: img, loading: img.getAttribute("loading") });
+        img.dataset.fpsLazyMarked = "1";
+      }
       img.loading = "eager";
       n += 1;
     }
@@ -346,7 +480,7 @@ export function warmLazyContent(budgetMs) {
     });
 
   return (async () => {
-    const marked = markEager();
+    markEager();
     const total = Math.max(
       document.documentElement.scrollHeight,
       document.body ? document.body.scrollHeight : 0,
@@ -379,6 +513,10 @@ export function warmLazyContent(budgetMs) {
     if (document.fonts && document.fonts.ready) {
       await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 800))]);
     }
-    return { marked, remaining: pending().length, scrollSteps: steps };
+    // 清理标记属性（loading 本身在 restoreAll 里还原）
+    for (const img of document.images) {
+      if (img.dataset && img.dataset.fpsLazyMarked) delete img.dataset.fpsLazyMarked;
+    }
+    return { remaining: pending().length, steps };
   })();
 }

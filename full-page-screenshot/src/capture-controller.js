@@ -9,9 +9,9 @@
  *   5. 产出会话对象（给预览页）与结构化诊断
  */
 
-import { probePage, readScroll } from "./layout-probe.js";
+import { probeRegions } from "./layout-probe.js";
 import { captureDocument, engineName as cdpEngine } from "./cdp-engine.js";
-import { captureScrolled, engineName as scrollEngine } from "./scroll-engine.js";
+import { captureRegions, engineName as regionEngine } from "./region-engine.js";
 import { planComposition, renderComposition, resolveOutputScale, verifyBitmap, LIMITS } from "./geometry.js";
 import { activateTab, ensureForeground, runInPage, measureImage, blobToBase64 } from "./cdp.js";
 import {
@@ -44,19 +44,17 @@ function rememberSession(session) {
  *   - 都不满足（内容在视口内）       → cdp-blocks（单块）
  */
 export function chooseEngine(probe) {
-  if (probe.document.scrollable) {
-    return { engine: cdpEngine, reason: "document 可滚动：用 clip 分块一次成型，无接缝" };
-  }
-  if (probe.primary && probe.primary.scrollable) {
+  // 页面上存在「内容被裁/可滚的容器」→ 区域引擎（能保住左右分栏、固定元素只出现一次）
+  if (probe.regions && probe.regions.length > 0) {
     return {
-      engine: scrollEngine,
-      reason: "主内容在内部滚动容器里：用真实滚动逐屏截取（不展开容器、不改布局）",
+      engine: regionEngine,
+      reason: `检测到 ${probe.regions.length} 个滚动区域：采集整页基准 + 逐区域真实滚动（保留完整横向布局）`,
     };
   }
-  return {
-    engine: cdpEngine,
-    reason: "页面内容在视口内：单块截取",
-  };
+  if (probe.document.scrollable) {
+    return { engine: cdpEngine, reason: "document 可滚动且无独立滚动容器：clip 分块一次成型" };
+  }
+  return { engine: cdpEngine, reason: "页面内容在视口内：单块截取" };
 }
 
 /**
@@ -89,15 +87,16 @@ export async function captureFullPage(tabId, options = {}) {
 
   const startedAt = Date.now();
   try {
-    const probe = await runInPage(tabId, probePage);
+    const probe = await runInPage(tabId, probeRegions);
     if (!probe) throw new Error("无法探测页面结构");
+    const zoom = await chrome.tabs.getZoom(tabId).catch(() => null);
     diag.structure = {
       viewport: { w: probe.vw, h: probe.vh },
       dpr: probe.dpr,
-      zoom: probe.zoom,
+      browserZoom: zoom, // 只作诊断，禁止参与几何计算
       document: probe.document,
-      primary: probe.primary,
-      candidateCount: probe.candidateCount,
+      regions: probe.regions,
+      fixed: probe.fixed,
     };
 
     const { engine, reason } = chooseEngine(probe);
@@ -109,10 +108,11 @@ export async function captureFullPage(tabId, options = {}) {
       throw new Error("页面被切到后台（或最小化），浏览器停止绘制。请保持该标签页在前台后重试。");
     }
 
+    ctx.startedAt = Date.now();
     const captured =
       engine === cdpEngine
         ? await captureDocument(tabId, probe, ctx)
-        : await captureScrolled(tabId, probe, ctx);
+        : await captureRegions(tabId, probe, ctx);
 
     const t2 = Date.now();
     const session = await composeSession({ tabId, captured, diag, options });
@@ -162,13 +162,23 @@ async function composeSession({ tabId, captured, diag, options }) {
   const { frames, cssWidth, cssHeight, outScale } = captured;
   if (!frames.length) throw new Error("没有截到任何画面");
 
+  // 给每帧一个稳定 id：合成时按 id 取位图，绝不依赖数组下标（下标会被排序打乱）
+  const identified = frames.map((f, i) => ({ ...f, id: f.id != null ? f.id : i }));
+
   const plan = planComposition({
-    frames: frames.map((f) => ({
-      cssY: f.cssY,
+    frames: identified.map((f) => ({
+      id: f.id,
+      // 不能丢 cssX / cssWidth：横向分栏、多趟都靠它们定位
+      cssX: f.cssX || 0,
+      cssY: f.cssY || 0,
+      cssWidth: f.cssWidth || cssWidth,
       cssHeight: f.cssHeight,
       bitmapWidth: f.bitmapWidth,
       bitmapHeight: f.bitmapHeight,
       pixelScale: f.pixelScale,
+      regionId: f.regionId || "main",
+      layer: f.layer || 0,
+      extractCss: f.extractCss || null,
     })),
     cssWidth,
     totalCssHeight: cssHeight,
@@ -206,10 +216,10 @@ async function composeSession({ tabId, captured, diag, options }) {
     }
   }
 
-  // 按 frameIndex 精确取帧（单块/多块同一套算法，不裁源位图）
-  const ordered = [...frames].sort((a, b) => a.cssY - b.cssY);
+  // 按 frameId 取位图（稳定映射）
+  const byId = new Map(identified.map((f) => [f.id, f]));
   const blob = await renderComposition(plan, async (op) => {
-    const frame = ordered[op.frameIndex];
+    const frame = byId.get(op.frameId) || identified[0];
     const res = await fetch(frame.dataUrl);
     return createImageBitmap(await res.blob());
   });
@@ -231,7 +241,11 @@ async function composeSession({ tabId, captured, diag, options }) {
     frames: frames.length,
     cssWidth,
     cssHeight,
-    coverage: captured.coverage || { covered: cssHeight, contentHeight: cssHeight },
+    coverage: {
+      y: plan.coverage ? plan.coverage.y : cssHeight,
+      regions: plan.regions || [],
+      gaps: plan.gaps.length,
+    },
     composition: {
       canvasW: plan.canvasW,
       canvasH: plan.canvasH,
@@ -243,6 +257,10 @@ async function composeSession({ tabId, captured, diag, options }) {
     },
     noContentRegions: captured.noContentRegions || [],
     incomplete: captured.incomplete || null,
+    regions: captured.regions || [],
+    fixedRegions: captured.fixed || null,
+    nativeScale: captured.pixelScale || 1,
+    downsampled: plan.outScale < (captured.pixelScale || 1) - 1e-6,
     container: captured.container || null,
     format: options.format === "jpeg" ? "jpeg" : "png",
     jpegQuality: Math.min(1, Math.max(0.3, Number(options.jpegQuality) || 0.92)),

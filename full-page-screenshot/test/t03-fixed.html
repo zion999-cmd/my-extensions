@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>T03 固定元素变体</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body { font: 16px/1.6 monospace; padding-top: 70px; padding-bottom: 90px; }
+
+      /* 固定顶栏：唯一品红 */
+      #hdr { position: fixed; top: 0; left: 0; right: 0; height: 70px; background: rgb(255, 0, 120); color: #fff;
+             display: flex; align-items: center; justify-content: center; font: 700 22px monospace; z-index: 10; }
+      /* 固定底栏：唯一青 */
+      #ftr { position: fixed; bottom: 0; left: 0; right: 0; height: 90px; background: rgb(0, 200, 220); color: #000;
+             display: flex; align-items: center; justify-content: center; font: 700 22px monospace; z-index: 10; }
+
+      /* sticky 变体用同一个元素切换 position */
+      body.sticky-mode #hdr { position: sticky; top: 0; }
+      body.sticky-mode #ftr { position: static; }
+
+      /* 普通 Flex 布局的底部输入框（不固定） */
+      #flexFoot { height: 90px; background: rgb(120, 220, 0); display: flex; align-items: center; justify-content: center;
+                  font: 700 22px monospace; }
+      /* 覆盖滚动内容的悬浮输入框（fixed，但不是页面顶/底） */
+      #float { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); width: 520px; height: 64px;
+               background: rgb(255, 200, 0); border: 3px solid #000; border-radius: 12px;
+               display: flex; align-items: center; justify-content: center; font: 700 20px monospace; z-index: 11; }
+
+      .row { height: 240px; display: flex; align-items: center; padding-left: 24px; font: 700 26px monospace; }
+      .row:nth-child(odd) { background: rgb(245, 245, 245); }
+      .row .dot { width: 44px; height: 44px; margin-right: 16px; background: #333; }
+      #end { height: 200px; display: grid; place-items: center; background: #000; color: #fff; font: 900 40px monospace; }
+    </style>
+  </head>
+  <body>
+    <header id="hdr">FIXED-HEADER-MARK</header>
+    <main id="rows"></main>
+    <div id="flexFoot">FLEX-FOOTER-MARK</div>
+    <div id="end">END-T03-PAGE</div>
+    <footer id="ftr">FIXED-FOOTER-MARK</footer>
+    <div id="float">FLOAT-INPUT-MARK</div>
+    <script src="t03-fixed.js"></script>
+  </body>
+</html>

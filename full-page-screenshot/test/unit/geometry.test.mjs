@@ -99,7 +99,7 @@ test("位图密度更高时按比例映射而不是裁切", () => {
   const op = plan.ops[0];
   assert.equal(op.src.w, 2400, "源位图全宽参与合成");
   assert.equal(op.dest.w, 1200, "目标宽度是 CSS 宽");
-  assert.equal(op.pixelScaleX, 2, "实测像素比应为 2");
+  assert.equal(op.measuredScaleX, 2, "实测像素比应为 2");
 });
 
 test("缺口与重叠可被检出", () => {
@@ -149,6 +149,7 @@ test("横向多趟：画布宽度按最大右沿扩展", () => {
     outScale: 1,
   });
   assert.equal(plan.canvasW, 1500, "画布宽度必须覆盖第二趟（800+700）");
+  assert.equal(plan.canvasCssW, 1500);
   assert.equal(plan.horizontalPasses, 2);
 });
 
@@ -157,4 +158,18 @@ test("verifyBitmap 检出比例异常", () => {
   assert.equal(good.ok, true);
   const bad = verifyBitmap({ bitmapWidth: 2400, bitmapHeight: 1000, cssWidth: 1200, cssHeight: 1000, pixelScale: 1 });
   assert.equal(bad.ok, false);
+});
+
+test("默认保留原生位图密度（不降采样）", () => {
+  const r = resolveOutputScale({ cssWidth: 1200, cssHeight: 8000, nativePixelScale: 2 });
+  assert.equal(r.outScale, 2, "Retina 上输出倍率应等于原生 2x");
+  assert.equal(r.downsampled, false, "不得主动降采样");
+  assert.equal(r.boundedBy, "none");
+});
+
+test("超预算时才降采样，并明确标记", () => {
+  const r = resolveOutputScale({ cssWidth: 2000, cssHeight: 200000, nativePixelScale: 2 });
+  assert.ok(r.outScale < 2, "超预算必须缩小");
+  assert.equal(r.downsampled, true, "必须标记为降采样");
+  assert.ok(["dimension", "area", "pixels"].includes(r.boundedBy));
 });

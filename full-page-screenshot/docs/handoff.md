@@ -61,3 +61,35 @@ manifest.json             background.type = "module"，版本 3.0.0
 - 纯函数测试：9/9（`node --test test/unit/geometry.test.mjs`）
 - 端到端：71/71（`acceptance-e2e.js`，结果见 `docs/test-report.md`）
 - 功能回归：5/5（可见区域 1:1、PDF 一整页、预览页图像尺寸、诊断按钮、告警条）
+
+---
+
+# v3.0.1 交接补充
+
+## 改了什么
+
+- `src/geometry.js`：`resolveOutputScale` 改为**保留原生位图密度**（`outputScale = measuredBitmapScale`，
+  仅在超预算时降采样并标记）；`planComposition` 增加 `layer`（合成顺序）与 `extractCss`
+  （从基准图补画固定元素）+ `frameId` 稳定映射。
+- `src/layout-probe.js`：重写为**页面区域模型**（regions / fixed / static），提供
+  `resetScrolls / prepareCapture / hideFixedElements / showFixedElements / restoreAll`
+  与 `contentDigest`（元素身份 + 相对位置，取代「数量+字数」）。
+- `src/region-engine.js`：**新增**，采集「整页基准 + 多个滚动区域 + 固定元素补画」。
+- `src/cdp-engine.js`：`clip.scale = dpr`；块 0 保留固定元素、后续块隐藏、合成补画。
+- `src/capture-controller.js`：引擎选择偏向区域引擎；帧信息**不再丢弃 cssX/cssWidth**；
+  按 `frameId` 取位图；`chrome.tabs.getZoom` 只写诊断。
+- 删除 `src/scroll-engine.js`（被 region-engine 取代）。
+
+## 关键不变量（新增）
+
+1. `captureScale = devicePixelRatio`，**不得**再乘 browserZoom。
+2. 输出像素密度 = 实测原生密度，默认不降采样；降采样必须记录 `downsampled` 并在 UI 披露。
+3. 合成按 `frameId` 取位图，禁止用排序后的下标。
+4. 固定顶部/底部各只出现一次（基准保留 + 帧内隐藏 + 合成补画）。
+5. 输出画布宽度 ≥ 所有区域右沿，不得退化为主容器宽度。
+6. 内容摘要相同**不得**作为中止依据；只有滚动上限 / MAX_STEPS 才停，且标 `incomplete`。
+7. 区域底部超出视口时，末帧允许 `beyondViewport` 越界一次并记诊断。
+
+## 仍需人工验收
+
+- T06 ChatGPT 长对话：本环境不可达，未执行。

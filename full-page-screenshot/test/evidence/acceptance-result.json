@@ -1,193 +1,319 @@
 {
-  "at": "2026-12-04T11:40:44.138Z",
-  "total": 31,
+  "at": "2026-12-04T15:22:17.978Z",
+  "total": 52,
   "failed": 0,
   "results": [
     {
-      "group": "矩阵",
-      "name": "dpr=1 zoom=100% 输出宽度=页面 CSS 宽（1:1，无放大）",
+      "t": "T01",
+      "name": "dpr=1 输出宽 = CSS 宽 × 原生比（不降采样）",
       "ok": true,
-      "detail": "1500 vs 1500（内容区 1200）"
+      "detail": "1000 vs 1000（css 1000 × dpr 1）"
     },
     {
-      "group": "矩阵",
-      "name": "dpr=1 zoom=100% 30 行全部命中（无缺失/无重复/无错序）",
+      "t": "T01",
+      "name": "dpr=1 未触发降级",
       "ok": true,
-      "detail": "30/30"
+      "detail": "native=1.00"
     },
     {
-      "group": "矩阵",
-      "name": "dpr=1 zoom=100% 无拉伸/无裁切",
+      "t": "T01",
+      "name": "dpr=1 1px 细线未被抹平",
+      "ok": true,
+      "detail": "采样 100 设备px 内 25 条（期望 ≈25，若降采样会显著偏少）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=1 输出密度 = 原生截图密度",
+      "ok": true,
+      "detail": "1000 vs 原生 1000（比值 1.000）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=1.5 输出宽 = CSS 宽 × 原生比（不降采样）",
+      "ok": true,
+      "detail": "1500 vs 1500（css 1000 × dpr 1.5）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=1.5 未触发降级",
+      "ok": true,
+      "detail": "native=1.50"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=1.5 1px 细线未被抹平",
+      "ok": true,
+      "detail": "采样 100 设备px 内 17 条（期望 ≈16，若降采样会显著偏少）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=1.5 输出密度 = 原生截图密度",
+      "ok": true,
+      "detail": "1500 vs 原生 1500（比值 1.000）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=2 输出宽 = CSS 宽 × 原生比（不降采样）",
+      "ok": true,
+      "detail": "2000 vs 2000（css 1000 × dpr 2）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=2 未触发降级",
+      "ok": true,
+      "detail": "native=2.00"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=2 1px 细线未被抹平",
+      "ok": true,
+      "detail": "采样 100 设备px 内 13 条（期望 ≈12，若降采样会显著偏少）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=2 输出密度 = 原生截图密度",
+      "ok": true,
+      "detail": "2000 vs 原生 2000（比值 1.000）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=3 输出宽 = CSS 宽 × 原生比（不降采样）",
+      "ok": true,
+      "detail": "3000 vs 3000（css 1000 × dpr 3）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=3 未触发降级",
+      "ok": true,
+      "detail": "native=3.00"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=3 1px 细线未被抹平",
+      "ok": true,
+      "detail": "采样 100 设备px 内 9 条（期望 ≈8，若降采样会显著偏少）"
+    },
+    {
+      "t": "T01",
+      "name": "dpr=3 输出密度 = 原生截图密度",
+      "ok": true,
+      "detail": "3000 vs 原生 3000（比值 1.000）"
+    },
+    {
+      "t": "T01b",
+      "name": "真实缩放 80%：输出宽 = cssW × dpr（dpr 已含缩放）",
+      "ok": true,
+      "detail": "2000 vs 2000（css 1250 × dpr 1.60，容差 ±2）"
+    },
+    {
+      "t": "T01b",
+      "name": "真实缩放 80%：未降采样",
+      "ok": true,
+      "detail": "native=1.60"
+    },
+    {
+      "t": "T01b",
+      "name": "真实缩放 125%：输出宽 = cssW × dpr（dpr 已含缩放）",
+      "ok": true,
+      "detail": "2000 vs 2000（css 800 × dpr 2.50，容差 ±3）"
+    },
+    {
+      "t": "T01b",
+      "name": "真实缩放 125%：未降采样",
+      "ok": true,
+      "detail": "native=2.50"
+    },
+    {
+      "t": "T01b",
+      "name": "真实缩放 150%：输出宽 = cssW × dpr（dpr 已含缩放）",
+      "ok": true,
+      "detail": "1998 vs 2001（css 667 × dpr 3.00，容差 ±3）"
+    },
+    {
+      "t": "T01b",
+      "name": "真实缩放 150%：未降采样",
+      "ok": true,
+      "detail": "native=3.00"
+    },
+    {
+      "t": "T02",
+      "name": "输出宽度 = 整页宽度（不退化为单容器宽）",
+      "ok": true,
+      "detail": "1700（左栏 420 + 右栏起点 420，窗口 1400）"
+    },
+    {
+      "t": "T02",
+      "name": "两个独立滚动区域都被识别",
+      "ok": true,
+      "detail": "2 个"
+    },
+    {
+      "t": "T02",
+      "name": "左栏 8 行标尺全部存在",
+      "ok": true,
+      "detail": "8/8"
+    },
+    {
+      "t": "T02",
+      "name": "右栏 5 行标尺全部存在",
+      "ok": true,
+      "detail": "5/5"
+    },
+    {
+      "t": "T02",
+      "name": "左栏 END 标记存在（黑带）",
+      "ok": true,
+      "detail": "1 条黑带"
+    },
+    {
+      "t": "T02",
+      "name": "右栏 END 标记存在（黑带）",
+      "ok": true,
+      "detail": "3 条黑带"
+    },
+    {
+      "t": "T02",
+      "name": "无缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "t": "T03",
+      "name": "header: 顶部固定条只出现 1 次",
+      "ok": true,
+      "detail": "1 次"
+    },
+    {
+      "t": "T03",
+      "name": "header: 底部固定条只出现 1 次",
+      "ok": true,
+      "detail": "1 次"
+    },
+    {
+      "t": "T03",
+      "name": "header: 正文 12 行都在",
+      "ok": true,
+      "detail": "24 个行标记"
+    },
+    {
+      "t": "T03",
+      "name": "header: END-T03-PAGE 标记存在",
       "ok": true,
       "detail": ""
     },
     {
-      "group": "矩阵",
-      "name": "dpr=1 zoom=100% 页面已还原",
+      "t": "T03",
+      "name": "sticky: 顶部固定条只出现 1 次",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"hidden\":0,\"scrollY\":0}"
+      "detail": "1 次"
     },
     {
-      "group": "矩阵",
-      "name": "dpr=2 zoom=100% 输出宽度=页面 CSS 宽（1:1，无放大）",
+      "t": "T03",
+      "name": "sticky: 正文 12 行都在",
       "ok": true,
-      "detail": "1500 vs 1500（内容区 1200）"
+      "detail": "24 个行标记"
     },
     {
-      "group": "矩阵",
-      "name": "dpr=2 zoom=100% 30 行全部命中（无缺失/无重复/无错序）",
-      "ok": true,
-      "detail": "30/30"
-    },
-    {
-      "group": "矩阵",
-      "name": "dpr=2 zoom=100% 无拉伸/无裁切",
+      "t": "T03",
+      "name": "sticky: END-T03-PAGE 标记存在",
       "ok": true,
       "detail": ""
     },
     {
-      "group": "矩阵",
-      "name": "dpr=2 zoom=100% 页面已还原",
+      "t": "T03",
+      "name": "footer: 底部固定条只出现 1 次",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"hidden\":0,\"scrollY\":0}"
+      "detail": "1 次"
     },
     {
-      "group": "边界页面",
-      "name": "普通短页面",
+      "t": "T03",
+      "name": "footer: 正文 12 行都在",
       "ok": true,
-      "detail": "1200×800 · 引擎=页面内容在视口内：单块截取 · 帧=1 · 缺口=0"
+      "detail": "24 个行标记"
     },
     {
-      "group": "边界页面",
-      "name": "普通短页面 页面已还原",
+      "t": "T03",
+      "name": "footer: END-T03-PAGE 标记存在",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
+      "detail": ""
     },
     {
-      "group": "边界页面",
-      "name": "超长页面",
+      "t": "T03",
+      "name": "flexfooter: 普通流内底栏出现 1 次",
       "ok": true,
-      "detail": "1200×8884 · 引擎=document 可滚动：用 cli · 帧=2 · 缺口=0"
+      "detail": "1 次"
     },
     {
-      "group": "边界页面",
-      "name": "超长页面 页面已还原",
+      "t": "T03",
+      "name": "flexfooter: 正文 12 行都在",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
+      "detail": "24 个行标记"
     },
     {
-      "group": "边界页面",
-      "name": "超宽页面",
+      "t": "T03",
+      "name": "flexfooter: END-T03-PAGE 标记存在",
       "ok": true,
-      "detail": "2800×1502 · 引擎=主内容在内部滚动容器里：用真实滚动逐 · 帧=4 · 缺口=0"
+      "detail": ""
     },
     {
-      "group": "边界页面",
-      "name": "超宽页面 页面已还原",
+      "t": "T03",
+      "name": "float: 悬浮输入框只出现 1 次",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
+      "detail": "1 次"
     },
     {
-      "group": "边界页面",
-      "name": "内部滚动页面",
+      "t": "T03",
+      "name": "float: 正文 12 行都在",
       "ok": true,
-      "detail": "1700×3600 · 引擎=主内容在内部滚动容器里：用真实滚动逐 · 帧=4 · 缺口=0"
+      "detail": "24 个行标记"
     },
     {
-      "group": "边界页面",
-      "name": "内部滚动页面 页面已还原",
+      "t": "T03",
+      "name": "float: END-T03-PAGE 标记存在",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
+      "detail": ""
     },
     {
-      "group": "边界页面",
-      "name": "左右独立滚动",
+      "t": "T04",
+      "name": "虚拟列表渲染节点数恒定（前置条件）",
       "ok": true,
-      "detail": "1380×2000 · 引擎=主内容在内部滚动容器里：用真实滚动逐 · 帧=3 · 缺口=0"
+      "detail": "当前 8 个节点"
     },
     {
-      "group": "边界页面",
-      "name": "左右独立滚动 页面已还原",
+      "t": "T04",
+      "name": "未因「节点数/字数相同」提前中止",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
+      "detail": "完整"
     },
     {
-      "group": "边界页面",
-      "name": "虚拟列表",
+      "t": "T04",
+      "name": "60 个编号行全部存在",
       "ok": true,
-      "detail": "1440×8199 · 引擎=主内容在内部滚动容器里：用真实滚动逐 · 帧=8 · 缺口=0 · 不完整(滚动过程中内容没有继续生成（虚拟列表/无)"
+      "detail": "60/60"
     },
     {
-      "group": "边界页面",
-      "name": "虚拟列表 页面已还原",
+      "t": "T05",
+      "name": "横向：画布宽度覆盖横向溢出",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
+      "detail": "1772 ≥ 1500"
     },
     {
-      "group": "边界页面",
-      "name": "固定导航栏",
+      "t": "T05",
+      "name": "横向多趟被记录",
       "ok": true,
-      "detail": "1200×8884 · 引擎=document 可滚动：用 cli · 帧=2 · 缺口=0"
+      "detail": "[3]"
     },
     {
-      "group": "边界页面",
-      "name": "固定导航栏 页面已还原",
+      "t": "T05",
+      "name": "每个区域纵向覆盖完整",
       "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
+      "detail": "[\"1502/1502\"]"
     },
     {
-      "group": "边界页面",
-      "name": "图片懒加载",
+      "t": "T05",
+      "name": "无缺口",
       "ok": true,
-      "detail": "1200×5128 · 引擎=document 可滚动：用 cli · 帧=1 · 缺口=0"
-    },
-    {
-      "group": "边界页面",
-      "name": "图片懒加载 页面已还原",
-      "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
-    },
-    {
-      "group": "边界页面",
-      "name": "6000+ DOM",
-      "ok": true,
-      "detail": "1200×60260 · 引擎=document 可滚动：用 cli · 帧=8 · 缺口=0"
-    },
-    {
-      "group": "边界页面",
-      "name": "6000+ DOM 页面已还原",
-      "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
-    },
-    {
-      "group": "边界页面",
-      "name": "超出单块限制",
-      "ok": true,
-      "detail": "1200×40000 · 引擎=document 可滚动：用 cli · 帧=5 · 缺口=0"
-    },
-    {
-      "group": "边界页面",
-      "name": "超出单块限制 页面已还原",
-      "ok": true,
-      "detail": "{\"styles\":0,\"pills\":0,\"scrollY\":0}"
-    },
-    {
-      "group": "一致性",
-      "name": "短基准页单块输出宽度=页面宽",
-      "ok": true,
-      "detail": "1200×1860 · 1 帧"
-    },
-    {
-      "group": "一致性",
-      "name": "长基准页多块输出宽度=页面宽",
-      "ok": true,
-      "detail": "1200×8260 · 2 帧"
-    },
-    {
-      "group": "一致性",
-      "name": "单块与多块宽度一致",
-      "ok": true,
-      "detail": "1200 vs 1200"
+      "detail": "0"
     }
   ]
 }

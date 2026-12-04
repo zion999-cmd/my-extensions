@@ -122,7 +122,7 @@ async function preflight() {
     if (probe.fixedCount) notes.push(`隐藏 ${probe.fixedCount} 个固定浮层`);
     const fmt = options.format === "jpeg" ? `JPEG ${Math.round((options.jpegQuality || 0.92) * 100)}` : "PNG 无损";
     setStatus(
-      `输出 ${w}×${h}px（1:1，与页面一致）· ${fmt}${notes.length ? `；${notes.join("；")}` : ""}。`,
+      `输出 ${w}×${h}px（原生 ${dpr}x 像素）· ${fmt}${notes.length ? `；${notes.join("；")}` : ""}。`,
       "ok",
     );
   } catch {

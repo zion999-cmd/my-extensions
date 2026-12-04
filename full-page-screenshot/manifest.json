@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "整页截屏",
-  "version": "3.0.0",
-  "description": "把超长网页输出成一整张长图：像素恒为 1:1（不放大）、一次成型无接缝、自动规避虚拟滚动造成的大片空白；也支持框选与整页 PDF。",
+  "version": "3.0.1",
+  "description": "整页截屏：保留原生像素密度、完整横向布局与固定元素去重；双引擎（文档分块 / 页面区域滚动）+ 结构化诊断。",
   "action": {
     "default_title": "整页截屏",
     "default_popup": "popup.html",

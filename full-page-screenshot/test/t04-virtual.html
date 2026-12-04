@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>T04 虚拟列表（节点数/字符数相同，内容不同）</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+      #bar { height: 60px; background: #111; color: #fff; display: flex; align-items: center; padding: 0 16px; font: 700 18px monospace; }
+      #list { flex: 1; overflow-y: auto; position: relative; }
+      #spacer { position: relative; }
+      /* 每屏渲染 6 个节点，节点文本长度固定（PAGE-xx / ITEM-yy 各占固定字符数） */
+      .item { position: absolute; left: 0; right: 0; height: 160px; padding: 16px 24px; font: 700 30px monospace;
+              border-bottom: 1px solid #ddd; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="bar">VIRTUAL-LIST-T04</div>
+      <div id="list"><div id="spacer"></div></div>
+    </div>
+    <script src="t04-virtual.js"></script>
+  </body>
+</html>

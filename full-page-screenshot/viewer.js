@@ -89,7 +89,7 @@ function finish() {
   applyFormatLabels();
     const meta = state.meta;
     const how =
-      meta.mode === "full" ? (meta.blocks > 1 ? `${meta.blocks} 块一次成型` : "一次成型") : meta.scrollMode === "kernel"
+      meta.mode === "full" ? (meta.frames > 1 ? `${meta.frames} 帧合成` : "单帧") : meta.scrollMode === "kernel"
         ? "内核渲染"
         : meta.mode === "region"
           ? "框选"
@@ -100,8 +100,8 @@ function finish() {
               : "单屏";
     $("meta").textContent = [
       `${meta.width} × ${meta.height} px`,
-      meta.quality && meta.quality < 0.999
-        ? `${meta.quality.toFixed(2).replace(/\.?0+$/, "")}x（已按画布上限缩小）`
+      meta.nativeScale
+        ? `${meta.nativeScale.toFixed(2).replace(/\.?0+$/, "")}x 原生${meta.downsampled ? "（已按容量降采样）" : ""}`
         : "",
       meta.format === "jpeg" ? `保存为 JPEG ${Math.round((meta.jpegQuality || 0.92) * 100)}` : "保存为 PNG",
       how,

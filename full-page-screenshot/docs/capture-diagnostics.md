@@ -52,3 +52,26 @@ Replay 语义：把诊断里的 `frames[]`（cssY/cssX/cssHeight/cssWidth/bitmap
 | `boundedBy: pixels/area` | 超预算已等比缩小 | 预览页标注实际倍率 |
 | `incomplete` 非空 | 内容未覆盖完（虚拟列表/无限加载） | 预览页红条告警，禁止当作完整截图 |
 | `degradation: 视口变化` | 截图过程中窗口尺寸变了 | 引擎按新尺寸续截 |
+
+---
+
+## 5. v3.0.1 新增字段
+
+| 字段 | 含义 |
+| --- | --- |
+| `coordinateSystem.captureScale` | 传给 `clip.scale` 的值（= dpr，不乘 zoom） |
+| `coordinateSystem.measuredBitmapScale` | 实测 bitmap/css |
+| `coordinateSystem.outputScale` / `downsampled` | 输出倍率与是否因容量降级 |
+| `structure.regions[]` | 页面区域模型（rect / clientHeight / scrollHeight / scrollWidth） |
+| `structure.fixed[]` | 固定元素（rect / position / tag） |
+| `regions[]` | 每个区域的采集结果（contentHeight / covered / steps / horizontalPasses / incomplete） |
+| `fixedPlan` / `fixedOverlays` | 固定顶部/底部的补画计划 |
+| `frames[].kind` | `region-frame` / `clip-block`（区分引擎） |
+| `frames[].actualScrollLeft` | 横向多趟的真实位置 |
+
+## 6. 如何用诊断判断「左栏是否丢失」
+
+1. 看 `regions[].rect.left` 是否有多个不同值（左右分栏应有 0 与 420 之类）；
+2. 看 `regions[].covered` 是否等于 `contentHeight`；
+3. 看 `frames[]` 里 `regionIndex` 是否覆盖了所有区域；
+4. 若只有 1 个区域且 `rect.left > 0` → 说明左侧是静态区域，应出现在基准图里（`frames` 中 `kind` 为 base）。

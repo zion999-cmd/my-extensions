@@ -1,184 +1,276 @@
 /**
- * geometry.js — 坐标体系与合成几何（纯函数，无浏览器依赖，可在 Node 里跑）
+ * geometry.js — 坐标体系与合成几何（纯函数，可在 Node 里跑）
  *
- * 本文件明确区分下列概念，任何地方都不得混用：
+ * 概念（严格区分，任何地方不得混用）：
  *
- *   cssPx         CSS 像素（页面布局单位，getBoundingClientRect / clip 参数用）
- *   devicePx      物理设备像素（= cssPx × DPR × zoom）
- *   bitmapPx      实际截到的位图尺寸（可能等于 devicePx，也可能被浏览器取舍）
- *   dpr           devicePixelRatio（含浏览器 zoom 的影响）
- *   browserZoom   页面缩放（80% / 100% / 125% ...）
- *   outputScale   输出倍率：本引擎恒为 1（输出 = CSS 像素 1:1）。
- *                 仅在超出画布预算时整体 < 1（等比缩小），绝不做放大。
+ *   cssPx            CSS 像素（布局单位；clip 参数、getBoundingClientRect 用它）
+ *   devicePx         物理像素 = cssPx × devicePixelRatio
+ *   bitmapPx         实际截到的位图尺寸（解码头得到的值，必须实测）
+ *   devicePixelRatio 浏览器已把页面缩放计入 DPR，**不得再乘 browserZoom**
+ *   browserZoom      chrome.tabs.getZoom()（仅诊断用，禁止参与几何计算）
+ *   captureScale     传给 CDP clip.scale 的值。默认 1：让 Chrome 按原生密度出图
+ *   measuredBitmapScale  实测 = bitmapPx / cssPx（Retina 上通常是 2）
+ *   outputPixelScale 输出画布相对 CSS 的像素倍率 = measuredBitmapScale（**不降采样**）
  *
- * 关键原则（P0-01 / P0-02）：
- *   1. 位图尺寸必须实测，不能假设 = cssPx × dpr。
- *   2. 合成时把「完整源位图」映射到「目标矩形」，绝不裁切源位图来代替缩放。
- *   3. 单块与多块共用同一套归一化算法。
+ * 铁律（v3.0.1）：
+ *   1. 输出像素密度 = 实测的原生位图密度；不主动降采样、不做无损以外的中间编码。
+ *   2. 源位图与目标矩形比例一致时**不做缩放重采样**（1:1 摆放）。
+ *   3. 只有超出画布/内存预算时才等比缩小，并且必须显式告知（degradation）。
+ *   4. 合成禁止裁切源位图；单块与多块共用同一算法。
+ *   5. 覆盖验证必须是**二维**的（横向 + 纵向）。
  */
 
 export const LIMITS = {
-  maxCanvasDim: 65000, // 单边上限（Chrome 实际约 65535）
-  maxCanvasArea: 260000000, // 面积上限
-  maxOutputPixels: 120000000, // 输出像素预算（内存/编码时间）
-  cdpBlockDevicePx: 8192, // 单个 CDP 表面安全高度（16384 会显著变慢）
+  maxCanvasDim: 65000,
+  maxCanvasArea: 260000000,
+  maxOutputPixels: 260000000,
+  cdpBlockDevicePx: 8192, // 单个 CDP 表面安全高度（设备像素）
 };
 
-/** 计划「整页文档」的分块（每个块 ≤ cdpBlockDevicePx 设备像素高） */
-export function planBlocks({ cssHeight, pixelScale, maxDevicePx = LIMITS.cdpBlockDevicePx }) {
-  const cssHeightSafe = Math.max(1, cssHeight);
-  const scale = Math.max(0.05, pixelScale || 1);
+/** 计划「整页文档」的分块：按设备像素规划（同时受宽度约束） */
+export function planBlocks({ cssHeight, cssWidth, pixelScale, maxDevicePx = LIMITS.cdpBlockDevicePx }) {
+  const h = Math.max(1, cssHeight);
+  const w = Math.max(1, cssWidth || 1);
+  const scale = Math.max(0.1, pixelScale || 1);
+
+  // 宽或高都不能超过单块上限
+  if (w * scale > LIMITS.maxCanvasDim) {
+    throw new Error(`页面宽度 ${w}px × ${scale} 超过单块上限，需要横向分趟`);
+  }
   const blockCssH = Math.max(1, Math.floor(maxDevicePx / scale));
   const blocks = [];
-  for (let y = 0; y < cssHeightSafe; y += blockCssH) {
-    blocks.push({ cssY: y, cssHeight: Math.min(blockCssH, cssHeightSafe - y) });
+  for (let y = 0; y < h; y += blockCssH) {
+    blocks.push({ cssY: y, cssHeight: Math.min(blockCssH, h - y) });
   }
   return blocks;
 }
 
 /**
- * 依据画布限制决定最终 outputScale。
- * 只允许 ≤ 1（等比缩小），绝不放大。
+ * 决定输出像素倍率。**默认保留原生位图密度**（不降采样）。
+ * @param nativePixelScale 实测位图比例（bitmapPx / cssPx），来自真实截图
  */
-export function resolveOutputScale({ cssWidth, cssHeight, limits = LIMITS }) {
+export function resolveOutputScale({ cssWidth, cssHeight, nativePixelScale = 1, limits = LIMITS }) {
   const w = Math.max(1, cssWidth);
   const h = Math.max(1, cssHeight);
+  const native = Math.max(0.1, nativePixelScale || 1);
+
   const byDimH = limits.maxCanvasDim / h;
   const byDimW = limits.maxCanvasDim / w;
   const byArea = Math.sqrt(limits.maxCanvasArea / (w * h));
   const byPixels = Math.sqrt(limits.maxOutputPixels / (w * h));
-  const scale = Math.min(1, byDimH, byDimW, byArea, byPixels);
+
+  const cap = Math.min(byDimH, byDimW, byArea, byPixels);
+  const wanted = Math.min(native, cap); // 只可能与原生相同，或被容量压小
+  const outScale = Math.max(0.05, Math.floor(wanted * 1000) / 1000);
+
   return {
-    outScale: Math.max(0.05, Math.floor(scale * 1000) / 1000),
-    // 用哪个约束卡住的一目了然，写进诊断
+    outScale,
+    nativePixelScale: native,
+    // 是否为了容量而降采样（true 时必须向用户披露）
+    downsampled: outScale < native - 1e-6,
     boundedBy:
-      scale >= 1
-        ? "none"
-        : scale === byPixels
-          ? "pixels"
-          : scale === byArea
-            ? "area"
-            : scale === byDimH || scale === byDimW
-              ? "dimension"
-              : "unknown",
-    requested: 1,
+      cap >= native ? "none" : cap === byPixels ? "pixels" : cap === byArea ? "area" : "dimension",
+    requested: native,
   };
 }
 
 /**
- * 合成计划：把若干帧（scrolled / 分块）映射到一张画布上。
+ * 合成计划。
  *
- * @param frames  [{ cssY, cssHeight, bitmapWidth, bitmapHeight, kind }]
- *                cssY 必须是「实际」位置（滚动模式用真实 scrollTop，分块模式用 clip.y）
- * @param cssWidth 页面内容宽度（CSS px）
- * @param totalCssHeight 需要覆盖的总高度（CSS px，由帧覆盖范围或文档高度决定）
- * @param outScale 输出倍率（来自 resolveOutputScale）
- * @returns { canvasW, canvasH, ops[], coverage, gaps, overlaps, notes[] }
+ * @param frames [{ cssX, cssY, cssWidth, cssHeight, bitmapWidth, bitmapHeight, regionId? }]
+ * @param cssWidth  输出画布的 CSS 宽
+ * @param totalCssHeight 输出画布的 CSS 高
+ * @param outScale  输出像素倍率（来自 resolveOutputScale）
  */
-export function planComposition({ frames, cssWidth, cssHeight: cssHeightArg, totalCssHeight, outScale = 1, limits = LIMITS }) {
+export function planComposition({ frames, cssWidth, totalCssHeight, outScale = 1, limits = LIMITS }) {
   const notes = [];
-  // 水平方向可能有多趟（容器横向溢出），画布宽取所有帧的右沿最大值
+  // 画布宽度要覆盖所有帧的右沿（横向多趟/超宽内容）
   const maxCssRight = frames.reduce(
-    (m, f) => Math.max(m, (f.cssX || 0) + Math.max(f.cssWidth || cssWidth, 0)),
-    0,
+    (m, f) => Math.max(m, (f.cssX || 0) + (f.cssWidth || cssWidth)),
+    cssWidth,
   );
   const canvasCssW = Math.max(cssWidth, maxCssRight);
   const canvasW = Math.max(1, Math.round(canvasCssW * outScale));
-  const canvasH = Math.max(1, Math.round((totalCssHeight || cssHeightArg || 1) * outScale));
+  const canvasH = Math.max(1, Math.round(totalCssHeight * outScale));
 
   if (canvasW > limits.maxCanvasDim || canvasH > limits.maxCanvasDim) {
-    throw new Error(
-      `画布超限（${canvasW}×${canvasH} > ${limits.maxCanvasDim}），拒绝裁剪；应降低 outputScale 或分卷`,
-    );
+    throw new Error(`画布超限（${canvasW}×${canvasH} > ${limits.maxCanvasDim}），拒绝裁剪`);
   }
   if (canvasW * canvasH > limits.maxCanvasArea) {
-    throw new Error(`画布面积超限（${canvasW * canvasH}），拒绝裁剪；应降低 outputScale 或分卷`);
+    throw new Error(`画布面积超限（${canvasW * canvasH}），拒绝裁剪`);
   }
 
-  const ordered = [...frames].sort((a, b) => a.cssY - b.cssY || (a.cssX || 0) - (b.cssX || 0));
+  // 排序：先按图层（0 基准 → 1 区域帧 → 2 固定元素补画），同层再按位置
+  const ordered = [...frames].sort(
+    (a, b) =>
+      (a.layer || 0) - (b.layer || 0) ||
+      (a.cssY || 0) - (b.cssY || 0) ||
+      (a.cssX || 0) - (b.cssX || 0),
+  );
+
   const ops = [];
-
-  for (const frame of ordered) {
-    const bw = frame.bitmapWidth;
-    const bh = frame.bitmapHeight;
+  for (let i = 0; i < ordered.length; i++) {
+    const f = ordered[i];
+    const bw = f.bitmapWidth;
+    const bh = f.bitmapHeight;
     if (!(bw > 0) || !(bh > 0)) {
-      notes.push(`跳过空帧：cssY=${frame.cssY}`);
+      notes.push(`跳过空帧：cssX=${f.cssX} cssY=${f.cssY}`);
       continue;
     }
 
-    // 实测的「位图 / CSS」比例；不做任何假设
-    const frameCssW = frame.cssWidth || cssWidth;
-    const pixelScaleY = bh / Math.max(1, frame.cssHeight);
-    const pixelScaleX = bw / Math.max(1, frameCssW);
-    if (frame.pixelScale && Math.abs(pixelScaleY - frame.pixelScale) / frame.pixelScale > 0.02) {
-      notes.push(
-        `第 ${frame.cssY}px 帧的纵向像素比异常：期望 ${frame.pixelScale.toFixed(3)}，实测 ${pixelScaleY.toFixed(3)}`,
-      );
-    }
+    const frameCssW = f.cssWidth || cssWidth;
+    const frameCssH = f.cssHeight || 1;
 
-    const dest = {
-      x: Math.round((frame.cssX || 0) * outScale),
-      y: Math.round(frame.cssY * outScale),
-      w: Math.round(frameCssW * outScale),
-      h: Math.round(frame.cssHeight * outScale),
-    };
+    // 实测位图比例（用于诊断与「是否需要重采样」判断）
+    const measuredX = bw / Math.max(1, frameCssW);
+    const measuredY = bh / Math.max(1, frameCssH);
 
-    // 只有「目标矩形超出画布底部」时才收窄目标高度（这是画布边界，不是裁内容）
-    let destH = dest.h;
+    // 目标矩形：按绝对 CSS 坐标 × outScale 摆放
+    const destX = Math.round((f.cssX || 0) * outScale);
+    const destY = Math.round((f.cssY || 0) * outScale);
+    let destW = Math.round(frameCssW * outScale);
+    let destH = Math.round(frameCssH * outScale);
+
+    // 画布边界：只收窄目标（并等比收窄源），不裁内容主体
+    let srcX = 0;
+    let srcY = 0;
+    let srcW = bw;
     let srcH = bh;
-    if (dest.y + destH > canvasH) {
-      const overflowRatio = (canvasH - dest.y) / destH;
-      destH = Math.max(0, canvasH - dest.y);
-      srcH = Math.max(0, Math.round(bh * overflowRatio));
-      notes.push(`帧 cssY=${frame.cssY} 触及画布底部，目标高度由 ${dest.h} 收窄到 ${destH}`);
+    if (destX + destW > canvasW) {
+      const ratioW = (canvasW - destX) / destW;
+      destW = Math.max(0, canvasW - destX);
+      srcW = Math.max(0, Math.round(bw * ratioW));
+      notes.push(`帧 cssX=${f.cssX} 触到画布右边界，目标宽度收窄到 ${destW}`);
     }
-
-    if (destH <= 0) {
-      notes.push(`帧 cssY=${frame.cssY} 完全落在画布之外，已跳过`);
+    if (destY + destH > canvasH) {
+      const ratioH = (canvasH - destY) / destH;
+      destH = Math.max(0, canvasH - destY);
+      srcH = Math.max(0, Math.round(bh * ratioH));
+      notes.push(`帧 cssY=${f.cssY} 触到画布底边，目标高度收窄到 ${destH}`);
+    }
+    if (destW <= 0 || destH <= 0) {
+      notes.push(`帧 cssX=${f.cssX} cssY=${f.cssY} 完全在画布外，跳过`);
       continue;
     }
+
+    /* extractCss：从这张（通常是整页基准）位图里取一块 CSS 区域补画到别处。
+     * 用于「固定头部/底栏只保留一次」——它们已经在基准图里，滚动帧遮掉后需要补回来。 */
+    if (f.extractCss) {
+      const e = f.extractCss;
+      srcX = Math.round(e.x * measuredX);
+      srcY = Math.round(e.y * measuredY);
+      srcW = Math.round(e.width * measuredX);
+      srcH = Math.round(e.height * measuredY);
+      destW = Math.round(e.width * outScale);
+      destH = Math.round(e.height * outScale);
+    }
+
+    // 比例一致时 1:1 摆放（不重采样）
+    const needsResample =
+      Math.abs(srcW - destW) > 1 || Math.abs(srcH - destH) > 1;
 
     ops.push({
-      frameIndex: ordered.indexOf(frame),
-      // 完整源位图（不裁切）→ 目标矩形；宽度维度按比例映射
-      src: { x: 0, y: 0, w: bw, h: srcH },
-      dest: { x: dest.x, y: dest.y, w: dest.w, h: destH },
-      cssY: frame.cssY,
-      cssHeight: frame.cssHeight,
+      frameIndex: i,
+      frameId: f.id != null ? f.id : i,
+      layer: f.layer || 0,
+      regionId: f.regionId || "main",
+      src: { x: srcX, y: srcY, w: srcW, h: srcH },
+      dest: { x: destX, y: destY, w: destW, h: destH },
+      cssX: f.cssX || 0,
+      cssY: f.cssY || 0,
+      cssWidth: frameCssW,
+      cssHeight: frameCssH,
       bitmapWidth: bw,
       bitmapHeight: bh,
-      pixelScaleX,
-      pixelScaleY,
+      measuredScaleX: measuredX,
+      measuredScaleY: measuredY,
+      needsResample,
     });
   }
 
-  // 覆盖范围 / 缺口 / 重叠（按 CSS 纵向坐标统计；横向多趟用 cssX 区分）
-  const ranges = ordered.map((f) => [f.cssY, f.cssY + f.cssHeight]).sort((a, b) => a[0] - b[0]);
-  const coverage = [];
-  const gaps = [];
-  const overlaps = [];
-  let cursor = 0;
-  const horizontalPasses = new Set(ordered.map((f) => Math.round(f.cssX || 0)));
-  for (const [start, end] of ranges) {
-    if (start > cursor + 0.5) gaps.push({ from: cursor, to: start });
-    if (start < cursor - 0.5) overlaps.push({ from: start, to: Math.min(cursor, end) });
-    if (end > cursor) cursor = end;
-    coverage.push([start, end]);
-  }
-  if (cursor < totalCssHeight - 0.5) gaps.push({ from: cursor, to: totalCssHeight });
+  // ── 二维覆盖验证 ──
+  const coverage = computeCoverage(ordered, { cssWidth, totalCssHeight });
+
+  const horizontalPasses = new Set(ordered.map((f) => Math.round(f.cssX || 0))).size;
 
   return {
     canvasW,
     canvasH,
     canvasCssW,
-    horizontalPasses: horizontalPasses.size,
+    horizontalPasses,
     outScale,
     ops,
-    coverage,
-    coveredCssHeight: cursor,
+    ...coverage,
+    notes,
+  };
+}
+
+/** 二维覆盖：纵向区间 + 横向区间，并给出缺口 */
+export function computeCoverage(frames, { cssWidth, totalCssHeight }) {
+  const byY = [];
+  const columnRanges = new Map(); // regionId → {x0,x1,y:[ranges]}
+  const gaps = [];
+  const overlaps = [];
+
+  for (const f of frames) {
+    if (f.extractCss) continue; // 补画帧不参与覆盖统计
+    const y0 = f.cssY || 0;
+    const y1 = y0 + (f.cssHeight || 0);
+    const x0 = f.cssX || 0;
+    const x1 = x0 + (f.cssWidth || cssWidth);
+    byY.push([y0, y1]);
+
+    const id = f.regionId || "main";
+    if (!columnRanges.has(id)) columnRanges.set(id, { x0, x1, ranges: [] });
+    const col = columnRanges.get(id);
+    col.x0 = Math.min(col.x0, x0);
+    col.x1 = Math.max(col.x1, x1);
+    col.ranges.push([y0, y1]);
+  }
+
+  byY.sort((a, b) => a[0] - b[0]);
+  let cursor = 0;
+  for (const [start, end] of byY) {
+    if (start > cursor + 0.5) gaps.push({ from: cursor, to: start });
+    if (start < cursor - 0.5) overlaps.push({ from: start, to: Math.min(cursor, end) });
+    if (end > cursor) cursor = end;
+  }
+  if (cursor < totalCssHeight - 0.5) gaps.push({ from: cursor, to: totalCssHeight });
+
+  // 每个区域自己的纵向覆盖
+  const regions = [];
+  for (const [id, col] of columnRanges) {
+    const ranges = [...col.ranges].sort((a, b) => a[0] - b[0]);
+    let c = ranges[0][0];
+    const regionGaps = [];
+    for (const [s, e] of ranges) {
+      if (s > c + 0.5) regionGaps.push({ from: c, to: s });
+      if (e > c) c = e;
+    }
+    regions.push({
+      regionId: id,
+      x: { from: col.x0, to: col.x1 },
+      yCovered: c,
+      height: col.ranges.reduce((m, r) => Math.max(m, r[1]), 0),
+      gaps: regionGaps,
+    });
+  }
+
+  // 横向：是否覆盖到画布全宽（任一区域外仍可能有静态内容，由调用方补充说明）
+  const xCovered = frames.reduce(
+    (acc, f) => {
+      const x0 = f.cssX || 0;
+      const x1 = x0 + (f.cssWidth || cssWidth);
+      return { from: Math.min(acc.from, x0), to: Math.max(acc.to, x1) };
+    },
+    { from: Infinity, to: -Infinity },
+  );
+
+  return {
+    coverage: { y: cursor, x: Number.isFinite(xCovered.from) ? xCovered : { from: 0, to: cssWidth } },
     gaps,
     overlaps,
-    notes,
+    regions,
   };
 }
 
@@ -191,7 +283,6 @@ export async function renderComposition(plan, getBitmap) {
 
   for (const op of plan.ops) {
     const bitmap = await getBitmap(op);
-    // 把完整源位图映射到目标矩形（面积外由 canvas 自然截断，但不裁源）
     ctx.drawImage(
       bitmap,
       op.src.x,
@@ -209,10 +300,15 @@ export async function renderComposition(plan, getBitmap) {
   return canvas.convertToBlob({ type: "image/png" });
 }
 
-/** 校验：位图尺寸是否符合给定的像素比（用于诊断，不抛错） */
+/** 校验位图比例（诊断用，不抛错） */
 export function verifyBitmap({ bitmapWidth, bitmapHeight, cssWidth, cssHeight, pixelScale }) {
   const sx = bitmapWidth / Math.max(1, cssWidth);
   const sy = bitmapHeight / Math.max(1, cssHeight);
-  const ok = Math.abs(sx - pixelScale) / pixelScale < 0.02 && Math.abs(sy - pixelScale) / pixelScale < 0.02;
-  return { ok, sx, sy, expected: pixelScale };
+  const tol = 0.02;
+  return {
+    ok: Math.abs(sx - pixelScale) / pixelScale < tol && Math.abs(sy - pixelScale) / pixelScale < tol,
+    sx,
+    sy,
+    expected: pixelScale,
+  };
 }

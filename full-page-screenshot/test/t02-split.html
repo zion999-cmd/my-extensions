@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>T02 左右分栏（两栏独立滚动）</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      #shell { position: fixed; inset: 0; display: flex; }
+      .pane { height: 100%; overflow-y: auto; overflow-x: hidden; position: relative; }
+      #left { flex: 0 0 420px; border-right: 3px solid #000; }
+      #right { flex: 1; }
+
+      .row { height: 300px; display: flex; align-items: center; gap: 16px; padding-left: 12px; font: 700 26px/1 monospace; color: #111; }
+      .tag { width: 60px; height: 60px; flex: none; }
+      .end { height: 160px; display: grid; place-items: center; font: 900 34px/1 monospace; color: #fff; background: #000; }
+      /* 左右两栏的标尺色不同：左 = 蓝紫，右 = 橙 */
+      #left .tag { background: rgb(80, 60, 220); }
+      #right .tag { background: rgb(240, 130, 20); }
+      #left .row:nth-child(odd) { background: rgb(235, 235, 255); }
+      #right .row:nth-child(odd) { background: rgb(255, 245, 235); }
+    </style>
+  </head>
+  <body>
+    <div id="shell">
+      <aside id="left" class="pane"></aside>
+      <main id="right" class="pane"></main>
+    </div>
+    <script src="t02-split.js"></script>
+  </body>
+</html>
