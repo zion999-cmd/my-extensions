@@ -5,7 +5,7 @@ const OPTIONS_KEY = "options";
 
 let tab = null;
 let busy = false;
-let options = { format: "png", jpegQuality: 0.92, hideFixed: true };
+let options = { format: "png", jpegQuality: 0.92, scale: 1, hideFixed: true };
 
 function setStatus(text, kind = "") {
   const node = $("status");
@@ -33,6 +33,7 @@ async function loadOptions() {
   } catch {
     /* 默认值 */
   }
+  $("scale").value = String(options.scale === 2 ? 2 : 1);
   const value =
     options.format === "jpeg" ? `jpeg:${options.jpegQuality || 0.92}` : "png";
   $("format").value = value;
@@ -49,6 +50,7 @@ async function saveOptions() {
     options.format = "png";
     options.jpegQuality = 0.92;
   }
+  options.scale = $("scale").value === "2" ? 2 : 1;
   options.hideFixed = $("hideFixed").checked;
   try {
     await chrome.storage.local.set({ [OPTIONS_KEY]: options });
@@ -74,6 +76,7 @@ async function startCapture(mode) {
       mode,
       format: options.format,
       jpegQuality: options.jpegQuality,
+      scale: options.scale,
       hideFixed: options.hideFixed,
     });
     if (!response || !response.ok) throw new Error((response && response.error) || "启动失败");
@@ -92,7 +95,13 @@ async function startRegion() {
   }
   setBusy(true);
   try {
-    const response = await chrome.runtime.sendMessage({ type: "START_REGION", tabId: tab.id });
+    const response = await chrome.runtime.sendMessage({
+      type: "START_REGION",
+      tabId: tab.id,
+      format: options.format,
+      jpegQuality: options.jpegQuality,
+      scale: options.scale,
+    });
     if (!response || !response.ok) throw new Error((response && response.error) || "启动失败");
     window.close();
   } catch (error) {
@@ -108,9 +117,9 @@ async function preflight() {
     const response = await chrome.runtime.sendMessage({ type: "PREFLIGHT", tabId: tab.id });
     if (!response || !response.ok || !response.probe) return;
     const probe = response.probe;
-    const dpr = Math.max(1, probe.dpr || 1);
-    const w = Math.round(probe.vw * dpr);
-    const h = Math.round(probe.contentH * dpr);
+    const scale = options.scale === 2 ? 2 : 1;
+    const w = Math.round(probe.vw * scale);
+    const h = Math.round(probe.contentH * scale);
 
     $("fullSub").textContent = `一次成型 · ${w}×${h}px`;
     const notes = [];
@@ -118,7 +127,7 @@ async function preflight() {
     if (probe.fixedCount) notes.push(`隐藏 ${probe.fixedCount} 个固定浮层`);
     const fmt = options.format === "jpeg" ? `JPEG ${Math.round((options.jpegQuality || 0.92) * 100)}` : "PNG 无损";
     setStatus(
-      `输出 ${w}×${h}px（屏幕 ${dpr}x 原生像素）· ${fmt}${notes.length ? `；${notes.join("；")}` : ""}。`,
+      `输出 ${w}×${h}px（${scale === 2 ? "2x" : "1:1"}）· ${fmt}${notes.length ? `；${notes.join("；")}` : ""}。`,
       "ok",
     );
   } catch {
@@ -131,6 +140,10 @@ function bindEvents() {
   $("pdfBtn").addEventListener("click", () => startCapture("pdf"));
   $("viewportBtn").addEventListener("click", () => startCapture("viewport"));
   $("regionBtn").addEventListener("click", startRegion);
+  $("scale").addEventListener("change", async () => {
+    await saveOptions();
+    await preflight();
+  });
   $("format").addEventListener("change", async () => {
     await saveOptions();
     await preflight();

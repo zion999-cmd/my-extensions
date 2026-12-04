@@ -22,6 +22,8 @@ const PDF_SINGLE_MAX_CSS_H = 28000; // 单张纸超过这个高度在阅读器�
 const MAX_OUTPUT_PIXELS = 120000000;
 
 const SESSIONS = new Map();
+/** 框选截图：页内脚本发起 REGION_DONE 时拿不到弹窗选项，先用 START_REGION 记住 */
+const REGION_OPTIONS = new Map();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /* ═══════════════════════════ 页面侧注入函数（必须自包含） ═══════════════════════════ */
@@ -229,10 +231,22 @@ function pagePrepare(options) {
       "[data-fps-hidden]{opacity:0 !important;pointer-events:none !important}";
   }
 
-  // 等两帧让重排生效（隐藏滚动条、展开容器都会改变布局）
+  // 等两帧让重排生效（隐藏滚动条、展开容器都会改变布局）。
+  // 注意：标签页在后台时 requestAnimationFrame 不会触发，必须带兜底超时，
+  // 否则整个截图流程会挂死在这里。
+  const frameOrTimeout = (cb) => {
+    let done = false;
+    const run = () => {
+      if (done) return;
+      done = true;
+      cb();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(run));
+    setTimeout(run, 120);
+  };
   return new Promise((resolve) => {
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
+    frameOrTimeout(() => {
+      {
         resolve({
           hidden,
           expanded: scrollers.length > 0,
@@ -250,8 +264,8 @@ function pagePrepare(options) {
           vw: window.innerWidth,
           vh: window.innerHeight,
         });
-      }),
-    );
+      }
+    });
   });
 }
 
@@ -303,7 +317,11 @@ function needsLazyPrep() {
 function preScrollFast(imageWaitMs) {
   const state = window.__fpsState || {};
   const el = state.scroller;
-  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  const frame = () =>
+    new Promise((resolve) => {
+      requestAnimationFrame(() => resolve());
+      setTimeout(resolve, 60); // 后台标签不触发 rAF
+    });
   const total = () =>
     Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
 
@@ -408,15 +426,57 @@ function showPill(message) {
 function setPillVisible(visible) {
   const pill = document.querySelector("[data-fps-pill]");
   if (pill) pill.style.visibility = visible ? "visible" : "hidden";
+  // 后台标签不触发 rAF → 用超时兜底，避免挂死
   return new Promise((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve(true);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+    setTimeout(finish, 150);
   });
 }
 
 /* ═════════════════════════════ SW 侧：截图编排 ═════════════════════════════ */
 
-async function run(tabId, func, args = []) {
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+/** 给 CDP 调用加超时：页面被切到后台时 captureScreenshot 会**一直不返回**，
+ *  没有超时就会让整个截图挂死（用户看到的是"卡住"）。 */
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    }),
+  ]);
+}
+
+/** 确保标签页在前台且可见（后台标签 Chrome 会停止绘制，截出来是空白） */
+async function ensureForeground(tabId, windowId) {
+  const visibleCheck = () => run(tabId, () => document.visibilityState === "visible").catch(() => false);
+  if (await visibleCheck()) return true;
+
+  try {
+    await chrome.tabs.update(tabId, { active: true });
+    if (windowId) await chrome.windows.update(windowId, { focused: true });
+  } catch {
+    /* 忽略 */
+  }
+  for (let i = 0; i < 10; i++) {
+    await sleep(60);
+    if (await visibleCheck()) return true;
+  }
+  return false;
+}
+
+async function run(tabId, func, args = [], timeoutMs = 10000) {
+  const [injection] = await withTimeout(
+    chrome.scripting.executeScript({ target: { tabId }, func, args }),
+    timeoutMs,
+    "页面脚本执行超时（页面可能被切到后台或正在卡死）",
+  );
   return injection ? injection.result : undefined;
 }
 
@@ -453,16 +513,6 @@ function rememberSession(session) {
   SESSIONS.set(session.id, session);
   while (SESSIONS.size > SESSION_LIMIT) SESSIONS.delete(SESSIONS.keys().next().value);
   return session;
-}
-
-/** 页面当前设备像素比（SW 里取不到，需注入读取） */
-function pageDpr() {
-  return window.devicePixelRatio || 1;
-}
-
-async function getPageDpr(tabId) {
-  const dpr = await run(tabId, pageDpr).catch(() => 1);
-  return Math.max(1, Number(dpr) || 1);
 }
 
 async function debuggerSend(tabId, method, params) {
@@ -545,10 +595,10 @@ async function captureFullPage(tabId, options = {}) {
     const cssW = Math.max(1, Math.ceil(css.width), Math.ceil(prep.contentW || 0));
     const cssH = Math.max(1, Math.ceil(css.height));
 
-    // 像素倍率只由屏幕本身决定（Retina 就是 2x），**不做放大**：
-    // 放大不会增加任何信息，只会让文件变大。清晰度由「输出格式 + JPEG 质量」决定。
-    const naturalScale = Math.max(1, probe.dpr || 1);
-    const requested = naturalScale;
+    // 输出尺寸默认 1:1（CSS 像素 = 图像像素），这样才能「所见即所得」。
+    // 需要 Retina 级锐度时用户可显式选 2x（文件会大 4 倍）。
+    const requested = options.scale === 2 ? 2 : 1;
+    const naturalScale = requested;
     let outScale = naturalScale;
     outScale = Math.min(outScale, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (cssW * cssH)));
     outScale = Math.min(outScale, Math.sqrt(MAX_OUTPUT_PIXELS / (cssW * cssH)));
@@ -566,12 +616,17 @@ async function captureFullPage(tabId, options = {}) {
     await run(tabId, setPillVisible, [false]);
     const blocks = [];
     for (let i = 0; i < plans.length; i++) {
+      // 后台标签 Chrome 不绘制 → 截出来全白。每块之前把它拉回前台。
+      const visible = await ensureForeground(tabId, tab.windowId);
+      if (!visible) {
+        throw new Error("页面被切到后台（或最小化），浏览器会停止绘制。请保持该标签页在前台后重试。");
+      }
       if (plans.length > 1) {
-        await run(tabId, showPill, [`渲染 ${i + 1}/${plans.length}…`]);
+        await run(tabId, showPill, [`渲染 ${i + 1}/${plans.length} · 请勿切换标签页…`]);
         await run(tabId, setPillVisible, [false]);
       }
       const blockStart = Date.now();
-      const shot = await debuggerSend(tabId, "Page.captureScreenshot", {
+      const shot = await withTimeout(debuggerSend(tabId, "Page.captureScreenshot", {
         format: "png",
         fromSurface: true,
         captureBeyondViewport: true,
@@ -579,7 +634,7 @@ async function captureFullPage(tabId, options = {}) {
         // optimizeForSpeed 影响的不只是压缩：实测同一页同一区域
         // 不加它 12.9s，加上 0.5s。所以恒定开启，必要时再用 canvas 重新压缩。
         optimizeForSpeed: true,
-      });
+      }), 25000, "渲染超时：页面可能被切到后台或最小化，请保持标签页在前台后重试");
       const blockMs = Date.now() - blockStart;
       if (blockMs > 6000) {
         // 图片过多 / 纯软光栅的页面会明显变慢，如实告诉用户别以为卡死
@@ -626,6 +681,7 @@ async function captureFullPage(tabId, options = {}) {
       qualityReduced,
       format: options.format === "jpeg" ? "jpeg" : "png",
       jpegQuality: Math.min(1, Math.max(0.3, Number(options.jpegQuality) || 0.92)),
+      requestedScale: requested,
       cssWidth: cssW,
       cssHeight: cssH,
       hiddenFixed: prep.hidden,
@@ -685,17 +741,26 @@ async function capturePdf(tabId, options = {}) {
       preferCSSPageSize: false,
     };
 
+    const visible = await ensureForeground(tabId, tab.windowId);
+    if (!visible) {
+      throw new Error("页面被切到后台（或最小化），浏览器会停止绘制。请保持该标签页在前台后重试。");
+    }
+
     const t0 = Date.now();
     let single = true;
     let pdf;
     try {
       // 一整页：纸张尺寸 = 内容尺寸
-      pdf = await debuggerSend(tabId, "Page.printToPDF", {
-        ...base,
-        paperWidth: cssW / PX_PER_IN,
-        paperHeight: cssH / PX_PER_IN,
-        scale: 1,
-      });
+      pdf = await withTimeout(
+        debuggerSend(tabId, "Page.printToPDF", {
+          ...base,
+          paperWidth: cssW / PX_PER_IN,
+          paperHeight: cssH / PX_PER_IN,
+          scale: 1,
+        }),
+        30000,
+        "PDF 生成超时：页面可能被切到后台，请保持标签页在前台后重试",
+      );
     } catch {
       // 太高时纸张尺寸会溢出 → 退回 A4 分页（仅极端情况）
       single = false;
@@ -738,7 +803,7 @@ async function capturePdf(tabId, options = {}) {
 async function captureViewport(tabId, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = await getPageDpr(tabId); // 屏幕原生像素，不放大
+  const quality = options.scale === 2 ? 2 : 1; // 与整页截图一致：默认 1:1
 
   let attached = false;
   try {
@@ -784,7 +849,7 @@ async function captureViewport(tabId, options = {}) {
 async function captureRegion(tabId, rect, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = await getPageDpr(tabId);
+  const quality = options.scale === 2 ? 2 : 1;
 
   let attached = false;
   try {
@@ -946,6 +1011,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           hideFixed: message.hideFixed,
           format: message.format,
           jpegQuality: message.jpegQuality,
+          scale: message.scale === 2 ? 2 : 1,
         };
         let session;
         if (message.mode === "pdf") session = await capturePdf(tabId, options);
@@ -968,6 +1034,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === "START_REGION") {
     (async () => {
+      REGION_OPTIONS.set(message.tabId, {
+        format: message.format,
+        jpegQuality: message.jpegQuality,
+        scale: message.scale === 2 ? 2 : 1,
+      });
       try {
         await chrome.scripting.executeScript({
           target: { tabId: message.tabId },
@@ -990,10 +1061,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       try {
         if (!(await hasDebuggerPermission())) throw new Error("需要先授权高保真渲染");
+        const remembered = REGION_OPTIONS.get(tabId) || {};
         const session = await captureRegion(tabId, message.rect, {
-          format: message.format,
-          jpegQuality: message.jpegQuality,
+          format: remembered.format,
+          jpegQuality: remembered.jpegQuality,
+          scale: remembered.scale === 2 ? 2 : 1,
         });
+        REGION_OPTIONS.delete(tabId);
         await openViewer(session);
         sendResponse({ ok: true });
       } catch (error) {

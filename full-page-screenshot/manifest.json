@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "整页截屏",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "一键把超长网页输出成一整张长图（按屏幕原生像素、一次成型、无接缝），支持左右分栏布局、框选与整页 PDF。",
   "action": {
     "default_title": "整页截屏",

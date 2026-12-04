@@ -100,7 +100,7 @@ function finish() {
               : "单屏";
     $("meta").textContent = [
       `${meta.width} × ${meta.height} px`,
-      meta.quality ? `${meta.quality.toFixed(2).replace(/\.?0+$/, "")}x 原生` : "",
+      meta.quality ? (meta.quality === 1 ? "1:1" : `${meta.quality.toFixed(2).replace(/\.?0+$/, "")}x`) : "",
       meta.format === "jpeg" ? `保存为 JPEG ${Math.round((meta.jpegQuality || 0.92) * 100)}` : "保存为 PNG",
       how,
       formatBytes(meta.bytes),
