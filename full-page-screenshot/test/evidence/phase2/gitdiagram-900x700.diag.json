@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx98k6y4y6o83",
-  "startedAt": "2026-12-04T17:06:41.836Z",
-  "finishedAt": "2026-12-04T17:06:43.640Z",
-  "extensionVersion": "5.0.0",
+  "sessionId": "smx998pwemyqnd",
+  "startedAt": "2026-12-04T17:25:46.142Z",
+  "finishedAt": "2026-12-04T17:25:47.931Z",
+  "extensionVersion": "5.0.1",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 305401374,
+    "id": 1093834515,
     "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
     "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
   },
@@ -83,7 +83,7 @@
         "w": 900,
         "h": 2916
       },
-      "ms": 196
+      "ms": 198
     }
   ],
   "composition": {
@@ -109,11 +109,11 @@
   "degradation": [],
   "errors": [],
   "timings": {
-    "probe": 352,
+    "probe": 335,
     "stabilize": 658,
-    "captureSingle": 196,
-    "compose": 19,
-    "total": 1804
+    "captureSingle": 198,
+    "compose": 20,
+    "total": 1788
   },
   "reprobe": {
     "changed": false,
@@ -133,35 +133,35 @@
     "ms": 658,
     "timeline": [
       {
-        "t": 1796404002193,
+        "t": 1796405146483,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796404002358,
+        "t": 1796405146648,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796404002523,
+        "t": 1796405146810,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796404002687,
+        "t": 1796405146976,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796404002850,
+        "t": 1796405147140,
         "h": 2916,
         "w": 900,
         "pending": 0,

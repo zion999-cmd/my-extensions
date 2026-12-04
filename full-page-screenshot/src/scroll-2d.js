@@ -132,29 +132,8 @@ export function probe2D() {
     });
   }
 
-  /* 底部静态条候选：贴视口底边、足够高、位于主滚动区域之外 */
-  const bottomBars = [];
-  let bs = 0;
-  const mainRect = candidates.length
-    ? candidates.slice().sort((a, b) => b.visibleX * b.visibleY - a.visibleX * a.visibleY)[0].viewportRect
-    : null;
-  for (const el of document.querySelectorAll("body *")) {
-    if (bs++ > 4000) break;
-    const cs = getComputedStyle(el);
-    if (cs.position === "fixed" || cs.position === "sticky") continue;
-    const r = el.getBoundingClientRect();
-    if (r.height < 40 || r.width < vw * 0.5) continue;
-    if (Math.abs(r.bottom - vh) > 4) continue; // 贴底
-    if (mainRect && !(r.bottom <= mainRect.top + 2 || r.top >= mainRect.top + mainRect.height - 2 || r.left > mainRect.left + mainRect.width)) {
-      // 与主区域纵向重叠 → 说明它在区域内部，不算底部条
-      if (!(r.top >= mainRect.top + mainRect.height - 4)) continue;
-    }
-    bottomBars.push({
-      rect: { left: r.left + window.scrollX, top: r.top + window.scrollY, width: r.width, height: r.height },
-      viewportRect: { left: r.left, top: r.top, width: r.width, height: r.height },
-    });
-    if (bottomBars.length >= 3) break;
-  }
+  /* 固定/浮动区域不在这里靠 position 猜测：
+   * 由 detectChrome() 用「滚动前后 viewport rect 是否变化」动态识别（见下方）。 */
 
   window.__fps2d = { candidates: candidates.map((c) => c.node), fixed: [] };
 
@@ -188,7 +167,6 @@ export function probe2D() {
       ink: c.ink,
     })),
     fixed,
-    bottomBars,
   };
 }
 
@@ -277,6 +255,35 @@ export function readRegion2D(index) {
   };
 }
 
+/** 记录所有候选区域 + 文档的滚动位置，并归零（返回快照） */
+export function snapshotScrolls2D() {
+  const state = window.__fps2d || { candidates: [] };
+  const regions = state.candidates.map((el) => ({ left: el.scrollLeft, top: el.scrollTop }));
+  const doc = { x: window.scrollX, y: window.scrollY };
+  for (const el of state.candidates) {
+    el.scrollLeft = 0;
+    el.scrollTop = 0;
+  }
+  window.scrollTo(0, 0);
+  return { regions, doc };
+}
+
+/** 还原区域与文档的滚动位置 */
+export function restoreScrolls2D(snapshot) {
+  const state = window.__fps2d || { candidates: [] };
+  if (!snapshot) return true;
+  state.candidates.forEach((el, i) => {
+    const pos = snapshot.regions && snapshot.regions[i];
+    if (pos) {
+      el.scrollLeft = pos.left || 0;
+      el.scrollTop = pos.top || 0;
+    }
+  });
+  const doc = snapshot.doc || {};
+  window.scrollTo(doc.x || 0, doc.y || 0);
+  return true;
+}
+
 /** 等待渲染稳定（两帧 rAF + 超时兜底） */
 export function waitStable(budgetMs) {
   return new Promise((resolve) => {
@@ -314,28 +321,126 @@ export function digest2D(index) {
   return { signature: parts.join(";"), count: parts.length };
 }
 
-/** 可逆地隐藏固定/浮动元素（保留正文） */
-export function hideFixed2D() {
+/**
+ * 动态识别「不随滚动移动的区域」（chrome）：不依赖 CSS position。
+ *
+ * 做法：记录候选元素 rect → 真的滚动一次 → 再测 → rect 不变的即为 chrome。
+ * 这样能覆盖 fixed / sticky / absolute 覆盖层 / flex 静态底栏 / 嵌套输入区。
+ *
+ * @returns {{ chrome: Array, top: object|null, bottom: object|null, scrolled: number }}
+ */
+export async function detectChrome(payload) {
+  const { index } = payload || {};
   const state = window.__fps2d;
-  if (!state) return 0;
-  let n = 0;
-  for (const el of document.querySelectorAll("body *")) {
-    const cs = getComputedStyle(el);
-    if (cs.position !== "fixed" && cs.position !== "sticky") continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 8 || r.height < 8) continue;
-    if (Math.min(r.width, innerWidth) * Math.min(r.height, innerHeight) >= innerWidth * innerHeight * 0.5) continue;
-    el.setAttribute("data-fps2d-hidden", "1");
-    n += 1;
-    if (n > 200) break;
+  const el = state && state.candidates[index];
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  const regionNodes = new Set(state ? state.candidates : []);
+
+  const isCandidate = (node) => {
+    let cs;
+    try {
+      cs = getComputedStyle(node);
+    } catch {
+      return false;
+    }
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.05) return false;
+    const r = node.getBoundingClientRect();
+    if (r.width < 24 || r.height < 16) return false;
+    if (r.bottom <= 0 || r.top >= vh) return false;
+    // 面积过大的就是 app shell / 主体容器，不是 chrome
+    if (Math.min(r.width, vw) * Math.min(r.height, vh) >= vw * vh * 0.6) return false;
+    /* 护栏 1：滚动区域本身（以及它内部）不是 chrome。
+     * 左右分栏时，滚右栏时左栏不动，若不排除就会把整个左栏当成"底部栏"。 */
+    for (const region of regionNodes) {
+      if (region === node || region.contains(node)) return false;
+    }
+    /* 护栏 2：chrome 是"条状"，高度不可能接近整屏 */
+    if (r.height > vh * 0.45) return false;
+    /* 护栏 3：必须真的贴边（容差 48px，覆盖"底部留间距"的输入区） */
+    const flushTop = r.top <= 48;
+    const flushBottom = r.bottom >= vh - 48;
+    if (!flushTop && !flushBottom) return false;
+    return true;
+  };
+
+  const nodes = Array.from(document.querySelectorAll("body *")).filter(isCandidate).slice(0, 600);
+  const before = nodes.map((n) => n.getBoundingClientRect());
+
+  const delta = 120;
+  const prevTop = el ? el.scrollTop : window.scrollY;
+  const maxTop = el ? el.scrollHeight - el.clientHeight : document.documentElement.scrollHeight - vh;
+  const target = Math.min(prevTop + delta, Math.max(0, maxTop));
+  const targetLeft = el ? el.scrollLeft : window.scrollX;
+  if (el) el.scrollTop = target;
+  else window.scrollTo(targetLeft, target);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const after = nodes.map((n) => n.getBoundingClientRect());
+  if (el) el.scrollTop = prevTop;
+  else window.scrollTo(targetLeft, prevTop);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  const moved = Math.abs(target - prevTop);
+  const chrome = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const b = before[i];
+    const a = after[i];
+    const stable =
+      Math.abs(b.left - a.left) < 2 && Math.abs(b.top - a.top) < 2 && Math.abs(b.width - a.width) < 2;
+    if (!stable) continue;
+    // 贴边的才可能是 chrome（顶部条 / 底部条）
+    const nearTop = b.top <= 48;
+    const nearBottom = b.bottom >= vh - 48;
+    if (!nearTop && !nearBottom) continue;
+    chrome.push({
+      id: chrome.length,
+      node: nodes[i],
+      rect: { left: b.left, top: b.top, width: b.width, height: b.height },
+      zone: nearTop && !nearBottom ? "top" : "bottom",
+    });
   }
-  if (n && !document.querySelector("[data-fps2d-style]")) {
+
+  // 同一区域只保留最外层（嵌套时取面积最大者）避免重复隐藏
+  chrome.sort((x, y) => y.rect.width * y.rect.height - x.rect.width * x.rect.height);
+  const kept = [];
+  for (const c of chrome) {
+    const contained = kept.some(
+      (k) =>
+        k.zone === c.zone &&
+        c.rect.left >= k.rect.left - 1 &&
+        c.rect.top >= k.rect.top - 1 &&
+        c.rect.left + c.rect.width <= k.rect.left + k.rect.width + 1 &&
+        c.rect.top + c.rect.height <= k.rect.top + k.rect.height + 1,
+    );
+    if (!contained) kept.push(c);
+  }
+
+  for (const c of kept) c.node.setAttribute("data-fps2d-chrome", String(c.id));
+
+  const bottom = kept.filter((c) => c.zone === "bottom").sort((a, b) => b.rect.height - a.rect.height)[0] || null;
+  const top = kept.filter((c) => c.zone === "top").sort((a, b) => b.rect.height - a.rect.height)[0] || null;
+
+  return {
+    chrome: kept.map((c) => ({ id: c.id, zone: c.zone, rect: c.rect })),
+    top: top ? { id: top.id, rect: top.rect } : null,
+    bottom: bottom ? { id: bottom.id, rect: bottom.rect } : null,
+    scrolled: moved,
+  };
+}
+
+/** 隐藏已识别的 chrome（可逆） */
+export function hideChrome() {
+  const nodes = document.querySelectorAll("[data-fps2d-chrome]");
+  if (!nodes.length) return 0;
+  for (const node of nodes) node.setAttribute("data-fps2d-hidden", "1");
+  if (!document.querySelector("[data-fps2d-style]")) {
     const style = document.createElement("style");
     style.setAttribute("data-fps2d-style", "1");
     style.textContent = "[data-fps2d-hidden]{opacity:0 !important;pointer-events:none !important}";
     document.documentElement.appendChild(style);
   }
-  return n;
+  return nodes.length;
 }
 
 export function showFixed2D() {
@@ -362,6 +467,7 @@ export function prepare2D() {
 export function cleanup2D() {
   document.querySelectorAll("[data-fps2d-base],[data-fps2d-style]").forEach((n) => n.remove());
   document.querySelectorAll("[data-fps2d-hidden]").forEach((n) => n.removeAttribute("data-fps2d-hidden"));
+  document.querySelectorAll("[data-fps2d-chrome]").forEach((n) => n.removeAttribute("data-fps2d-chrome"));
   document.querySelectorAll("[data-fps-pill]").forEach((n) => n.remove());
   window.__fps2d = null;
   return true;
@@ -611,17 +717,12 @@ export async function captureScroll2D(tabId, probe, ctx) {
   if (!ok) throw new Error("页面在后台或已最小化，浏览器停止绘制；请保持标签页在前台后重试");
 
   // 记录并复位滚动
-  const origin = await runInPage(tabId, () => {
-    const de = document.documentElement;
-    return { x: window.scrollX, y: window.scrollY, docH: de.scrollHeight };
-  }).catch(() => null);
+  /* 快照所有区域与文档的滚动位置，并归零；结束时（成功/失败/取消）原样还原 */
+  const origin = await runInPage(tabId, snapshotScrolls2D).catch(() => null);
   ctx.rememberScroll(origin);
   ctx.markPrepared(async () => {
+    await runInPage(tabId, restoreScrolls2D, [origin]).catch(() => {});
     await runInPage(tabId, cleanup2D).catch(() => {});
-    await runInPage(tabId, (p) => {
-      window.scrollTo(p && p.x ? p.x : 0, p && p.y ? p.y : 0);
-      return true;
-    }, [origin]).catch(() => {});
   });
 
   await runInPage(tabId, prepare2D);
@@ -633,10 +734,50 @@ export async function captureScroll2D(tabId, probe, ctx) {
     dpr: window.devicePixelRatio || 1,
   }));
   const state = { viewportWidth: viewport.w, lastCapture: 0 };
+
+  /* 选择区域（评分）——先选，因为动态识别 chrome 需要主区域的滚动对象 */
+  const scored = probe.regions.map((r, i) => {
+    const areaRatio = (r.visibleX * r.visibleY) / (viewport.w * viewport.h);
+    const overflowRatio = Math.min(
+      1,
+      Math.max(r.overflowY / Math.max(1, viewport.h), r.overflowX / Math.max(1, viewport.w)),
+    );
+    return { index: i, region: r, score: areaRatio * 1.5 + overflowRatio * 1.2 + Math.min(1, (r.ink || 0) / 20) * 0.6, areaRatio, overflowRatio };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const selected = scored
+    .filter((s2) => s2.overflowRatio >= 0.05 && s2.areaRatio >= 0.05)
+    .slice(0, 4)
+    .map((s2) => s2.index);
+  const mainIndex = selected[0];
+
+  if (diag) {
+    diag.regionScoring = scored.map((s2) => ({
+      index: s2.index,
+      score: Number(s2.score.toFixed(3)),
+      areaRatio: Number(s2.areaRatio.toFixed(3)),
+      overflowRatio: Number(s2.overflowRatio.toFixed(3)),
+      selected: selected.includes(s2.index),
+    }));
+  }
+
+  /* ① 带 chrome 的基准图：作为「补画一次」的素材来源（不直接进画布） */
   await runInPage(tabId, showPill, ["采集页面基准…"]);
   await runInPage(tabId, setPillVisible, [false]);
-  const base = await captureFrame(tabId, tab.windowId, { x: 0, y: 0, width: viewport.w, height: viewport.h }, diag, state);
+  const baseWithChrome = await captureFrame(tabId, tab.windowId, { x: 0, y: 0, width: viewport.w, height: viewport.h }, diag, state);
   await runInPage(tabId, setPillVisible, [true]);
+
+  /* ② 动态识别 chrome（滚动前后 viewport rect 不变者），并隐藏 */
+  const chromeInfo = await runInPage(tabId, detectChrome, [{ index: mainIndex }]).catch(() => null);
+  const hidden = await runInPage(tabId, hideChrome);
+  if (diag) {
+    diag.chromeDetection = chromeInfo
+      ? { scrolled: chromeInfo.scrolled, count: chromeInfo.chrome.length, top: chromeInfo.top, bottom: chromeInfo.bottom, hidden }
+      : { error: "detectChrome 失败", hidden };
+  }
+
+  /* ③ 干净的基准图（chrome 已隐藏）：作为画布底层，避免输入框残留在首屏 */
+  const base = await captureFrame(tabId, tab.windowId, { x: 0, y: 0, width: viewport.w, height: viewport.h }, diag, state);
 
   const bitmapScale = base.bitmapScale;
   if (diag) {
@@ -644,7 +785,7 @@ export async function captureScroll2D(tabId, probe, ctx) {
       regions: probe.regions.length,
       regionRects: probe.regions.map((r) => r.rect),
       fixed: probe.fixed,
-      bottomBars: probe.bottomBars || [],
+
     };
   }
   if (diag) {
@@ -655,37 +796,6 @@ export async function captureScroll2D(tabId, probe, ctx) {
       predictedBitmapScale: bitmapScale,
     };
   }
-
-  /* 选择区域（R06 多信号评分）：左右分栏的两个面板都要采集，
-   * 每个区域在**自己的原始布局位置**展开。 */
-  const scored = probe.regions.map((r, i) => {
-    const areaRatio = (r.visibleX * r.visibleY) / (viewport.w * viewport.h);
-    const overflowRatio = Math.min(
-      1,
-      Math.max(r.overflowY / Math.max(1, viewport.h), r.overflowX / Math.max(1, viewport.w)),
-    );
-    return { index: i, region: r, score: areaRatio * 1.5 + overflowRatio * 1.2 + Math.min(1, (r.ink || 0) / 20) * 0.6, areaRatio, overflowRatio };
-  });
-  scored.sort((a, b) => b.score - a.score);
-
-  // 选取：溢出足够 + 面积不过小的区域，最多 4 个（避免装饰性小容器）
-  const selected = scored
-    .filter((s) => s.overflowRatio >= 0.05 && s.areaRatio >= 0.05)
-    .slice(0, 4)
-    .map((s) => s.index);
-
-  if (diag) {
-    diag.regionScoring = scored.map((s) => ({
-      index: s.index,
-      score: Number(s.score.toFixed(3)),
-      areaRatio: Number(s.areaRatio.toFixed(3)),
-      overflowRatio: Number(s.overflowRatio.toFixed(3)),
-      selected: selected.includes(s.index),
-    }));
-  }
-
-  // 采集帧期间隐藏固定/浮动元素，保证它们只出现一次
-  const hiddenFixed = await runInPage(tabId, hideFixed2D);
 
   const results = [];
   for (const index of selected) {
@@ -731,81 +841,66 @@ export async function captureScroll2D(tabId, probe, ctx) {
   ];
 
   /* 固定元素补画：顶部与底部分别一次（从基准图取） */
-  const fixedTop = (probe.fixed || []).find((f) => f.kind === "fixed-top");
-  const fixedBottom = (probe.fixed || []).find((f) => f.kind === "fixed-bottom");
-  /* 底部静态条：不是 fixed/sticky，但在初始视口里贴着底边、
-   * 且位于滚动区域之外（典型的 flex 布局输入框）。它会被区域帧覆盖，
-   * 需要在画布底部补一次（Proposal §5：底部输入区域保留一次）。 */
-  const bottomBar =
-    !fixedBottom && probe.bottomBars && probe.bottomBars.length
-      ? probe.bottomBars.sort((a, b) => b.rect.height - a.rect.height)[0]
-      : null;
-
-  const cssHeight = Math.max(
+  /* ── 合成布局 ──
+   * 正文高度 = 各区域展开后的下沿；
+   * 底部 chrome（输入框等）**独立预留**高度，放在正文之后，不覆盖最后一段正文。 */
+  const bodyBottom = Math.max(
     viewport.h,
     ...results.map((r) => (r.rect ? r.rect.top + r.cssHeight : 0)),
   );
+  const dynTop = chromeInfo && chromeInfo.top ? chromeInfo.top : null;
+  const dynBottom = chromeInfo && chromeInfo.bottom ? chromeInfo.bottom : null;
+  const bottomChromeH = dynBottom ? Math.round(dynBottom.rect.height) : 0;
+  const topChromeH = dynTop ? Math.round(dynTop.rect.height) : 0;
+
+  const cssHeight = bodyBottom + bottomChromeH;
   const cssWidth = Math.max(
     viewport.w,
     ...results.map((r) => (r.rect ? r.rect.left + r.cssWidth : 0)),
   );
 
-  if (fixedTop) {
+  /* 顶部 chrome：只在画布顶部画一次（从「带 chrome 的基准图」取） */
+  if (dynTop) {
     frames.push({
-      id: "fixed-top",
-      cssX: fixedTop.rect.left,
-      cssY: Math.max(0, fixedTop.rect.top),
-      cssWidth: fixedTop.rect.width,
-      cssHeight: fixedTop.rect.height,
-      bitmapWidth: base.bitmapWidth,
-      bitmapHeight: base.bitmapHeight,
-      dataUrl: base.dataUrl,
-      pixelScale: bitmapScale,
-      layer: 2,
-      sourceCss: { width: viewport.w, height: viewport.h },
-      extractCss: { x: fixedTop.viewportRect.left, y: fixedTop.viewportRect.top, width: fixedTop.rect.width, height: fixedTop.rect.height },
-    });
-  }
-  if (bottomBar) {
-    frames.push({
-      id: "bottom-bar",
-      cssX: bottomBar.rect.left,
-      cssY: cssHeight - bottomBar.rect.height,
-      cssWidth: bottomBar.rect.width,
-      cssHeight: bottomBar.rect.height,
-      bitmapWidth: base.bitmapWidth,
-      bitmapHeight: base.bitmapHeight,
-      dataUrl: base.dataUrl,
+      id: "chrome-top",
+      cssX: dynTop.rect.left,
+      cssY: Math.max(0, dynTop.rect.top),
+      cssWidth: dynTop.rect.width,
+      cssHeight: dynTop.rect.height,
+      bitmapWidth: baseWithChrome.bitmapWidth,
+      bitmapHeight: baseWithChrome.bitmapHeight,
+      dataUrl: baseWithChrome.dataUrl,
       pixelScale: bitmapScale,
       layer: 2,
       sourceCss: { width: viewport.w, height: viewport.h },
       extractCss: {
-        x: bottomBar.viewportRect.left,
-        y: bottomBar.viewportRect.top,
-        width: bottomBar.rect.width,
-        height: bottomBar.rect.height,
+        x: dynTop.rect.left,
+        y: dynTop.rect.top,
+        width: dynTop.rect.width,
+        height: dynTop.rect.height,
       },
     });
   }
 
-  if (fixedBottom) {
+  /* 底部 chrome：只画一次，位于**完整正文之后**（独立预留空间，不覆盖最后一段正文） */
+  if (dynBottom) {
     frames.push({
-      id: "fixed-bottom",
-      cssX: fixedBottom.rect.left,
-      cssY: cssHeight - fixedBottom.rect.height,
-      cssWidth: fixedBottom.rect.width,
-      cssHeight: fixedBottom.rect.height,
-      bitmapWidth: base.bitmapWidth,
-      bitmapHeight: base.bitmapHeight,
-      dataUrl: base.dataUrl,
+      id: "chrome-bottom",
+      cssX: dynBottom.rect.left,
+      cssY: cssHeight - bottomChromeH,
+      cssWidth: dynBottom.rect.width,
+      cssHeight: bottomChromeH,
+      bitmapWidth: baseWithChrome.bitmapWidth,
+      bitmapHeight: baseWithChrome.bitmapHeight,
+      dataUrl: baseWithChrome.dataUrl,
       pixelScale: bitmapScale,
       layer: 2,
       sourceCss: { width: viewport.w, height: viewport.h },
       extractCss: {
-        x: fixedBottom.viewportRect.left,
-        y: fixedBottom.viewportRect.top,
-        width: fixedBottom.rect.width,
-        height: fixedBottom.rect.height,
+        x: dynBottom.rect.left,
+        y: dynBottom.rect.top,
+        width: dynBottom.rect.width,
+        height: dynBottom.rect.height,
       },
     });
   }
@@ -820,7 +915,14 @@ export async function captureScroll2D(tabId, probe, ctx) {
   if (diag) {
     markTiming(diag, "capture2D", Date.now());
     diag.regions = results;
-    diag.fixedPlan = { top: fixedTop || null, bottom: fixedBottom || null, bottomBar: bottomBar || null, hiddenCount: hiddenFixed };
+    diag.fixedPlan = {
+      source: "dynamic-chrome-detection",
+      top: dynTop,
+      bottom: dynBottom,
+      reservedBottomCss: bottomChromeH,
+      bodyBottomCss: bodyBottom,
+      finalCssHeight: cssHeight,
+    };
   }
 
   const incomplete = results.find((r) => r.incomplete) || null;
@@ -832,7 +934,7 @@ export async function captureScroll2D(tabId, probe, ctx) {
     pixelScale: bitmapScale,
     outScale,
     regions: results,
-    fixed: { top: fixedTop, bottom: fixedBottom },
+    fixed: { top: dynTop, bottom: dynBottom },
     incomplete: incomplete ? incomplete.incomplete : null,
     horizontalPasses: Math.max(1, ...results.map((r) => r.xTargets || 1)),
     verticalPasses: Math.max(1, ...results.map((r) => r.yTargets || 1)),

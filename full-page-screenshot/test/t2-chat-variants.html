@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T6 固定输入区域变体</title>
+<style>
+  * { box-sizing: border-box; }
+  html,body{margin:0;height:100%;overflow:hidden;font:16px/1.4 monospace}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;background:#f7f7f8}
+  #hdr{height:52px;background:rgb(255,0,120);color:#fff;display:flex;align-items:center;padding:0 14px;font:700 18px monospace;flex:none;z-index:5}
+  #wrap{flex:1;position:relative;min-height:0;display:flex;flex-direction:column}
+  #list{flex:1;overflow-y:auto;padding:10px;min-height:0}
+  .msg{height:180px;margin-bottom:10px;border-radius:10px;padding:10px;background:#fff;border:1px solid #ddd;font:700 20px monospace}
+  .inputbar{height:84px;display:flex;align-items:center;justify-content:center;font:700 18px monospace;flex:none;background:rgb(0,200,220)}
+  .inputbar.fixed{position:fixed;left:0;right:0;bottom:0;z-index:9}
+  .inputbar.sticky{position:sticky;bottom:0}
+  .inputbar.absolute{position:absolute;left:0;right:0;bottom:0;z-index:9}
+  .spacer{height:28px;flex:none}
+</style></head>
+<body><div id="app">
+  <div id="hdr">CHAT-HEADER</div>
+  <div id="wrap">
+    <div id="list"></div>
+    <div class="inputbar" id="input">INPUT-MARK</div>
+  </div>
+</div>
+<script>
+(() => {
+  const mode = new URLSearchParams(location.search).get("mode") || "flex";
+  const input = document.getElementById("input");
+  const wrap = document.getElementById("wrap");
+  if (["fixed", "sticky", "absolute"].includes(mode)) input.classList.add(mode);
+
+  if (mode === "gap") {
+    const sp = document.createElement("div");
+    sp.className = "spacer";
+    wrap.appendChild(sp);
+  }
+  if (mode === "nested") {
+    input.remove();
+    const outer = document.createElement("div");
+    outer.style.cssText = "position:absolute;left:0;right:0;bottom:0;z-index:9;padding:10px;background:rgb(0,200,220);display:flex;justify-content:center";
+    const mid = document.createElement("div");
+    mid.style.cssText = "width:80%;background:#fff;border-radius:20px;padding:8px;display:flex;align-items:center;justify-content:center;font:700 18px monospace";
+    mid.textContent = "INPUT-MARK";
+    outer.appendChild(mid);
+    wrap.appendChild(outer);
+  }
+  const list = document.getElementById("list");
+  let html = "";
+  for (let i = 0; i < 14; i++) html += `<div class="msg">MSG-${String(i).padStart(2,"0")}</div>`;
+  list.innerHTML = html;
+  window.__t6b = { mode, msgs: 14 };
+})();
+</script></body></html>

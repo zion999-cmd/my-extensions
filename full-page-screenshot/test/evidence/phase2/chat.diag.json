@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx98ltxd52vo9",
-  "startedAt": "2026-12-04T17:07:58.273Z",
-  "finishedAt": "2026-12-04T17:08:01.939Z",
-  "extensionVersion": "5.0.0",
+  "sessionId": "smx99ac1cr1t87",
+  "startedAt": "2026-12-04T17:27:01.488Z",
+  "finishedAt": "2026-12-04T17:27:05.819Z",
+  "extensionVersion": "5.0.1",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 697634308,
+    "id": 1136516074,
     "url": "http://localhost:8720/test/t2-chat.html",
     "title": "T6 聊天布局（固定输入框）"
   },
@@ -194,9 +194,14 @@
   ],
   "composition": {
     "canvasW": 1000,
-    "canvasH": 2936,
+    "canvasH": 3024,
     "outScale": 1,
-    "gaps": [],
+    "gaps": [
+      {
+        "from": 2936,
+        "to": 3024
+      }
+    ],
     "overlaps": [
       {
         "from": 56,
@@ -316,7 +321,24 @@
         "cssX": 0
       },
       {
-        "frameId": "bottom-bar",
+        "frameId": "chrome-top",
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 1000,
+          "h": 56
+        },
+        "dest": {
+          "x": 0,
+          "y": 0,
+          "w": 1000,
+          "h": 56
+        },
+        "cssY": 0,
+        "cssX": 0
+      },
+      {
+        "frameId": "chrome-bottom",
         "src": {
           "x": 0,
           "y": 712,
@@ -325,19 +347,19 @@
         },
         "dest": {
           "x": 0,
-          "y": 2848,
+          "y": 2936,
           "w": 1000,
           "h": 88
         },
-        "cssY": 2848,
+        "cssY": 2936,
         "cssX": 0
       }
     ]
   },
   "output": {
     "width": 1000,
-    "height": 2936,
-    "bytes": 110018,
+    "height": 3024,
+    "bytes": 112349,
     "mime": "image/png"
   },
   "coverage": {
@@ -364,7 +386,7 @@
         "gaps": []
       }
     ],
-    "gaps": 0
+    "gaps": 1
   },
   "degradation": [
     {
@@ -372,25 +394,35 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:08:01.777Z"
+      "at": "2026-12-04T17:27:05.633Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
       "detail": {
-        "cssY": 2848,
+        "cssY": 0,
+        "measuredX": 1,
+        "measuredY": 14.286,
+        "expected": 1
+      },
+      "at": "2026-12-04T17:27:05.634Z"
+    },
+    {
+      "reason": "位图与 CSS 尺寸比例不一致",
+      "detail": {
+        "cssY": 2936,
         "measuredX": 1,
         "measuredY": 9.091,
         "expected": 1
       },
-      "at": "2026-12-04T17:08:01.778Z"
+      "at": "2026-12-04T17:27:05.634Z"
     }
   ],
   "errors": [],
   "timings": {
-    "probe": 311,
-    "capture2D": 1796404081777,
-    "compose": 162,
-    "total": 3665
+    "probe": 310,
+    "capture2D": 1796405225633,
+    "compose": 186,
+    "total": 4331
   },
   "reprobe": {
     "changed": false,
@@ -405,10 +437,26 @@
   },
   "mode": "region",
   "initialScroll": {
-    "docH": 800,
-    "x": 0,
-    "y": 0
+    "doc": {
+      "x": 0,
+      "y": 0
+    },
+    "regions": [
+      {
+        "left": 0,
+        "top": 0
+      }
+    ]
   },
+  "regionScoring": [
+    {
+      "index": 0,
+      "score": 2.79,
+      "areaRatio": 0.82,
+      "overflowRatio": 1,
+      "selected": true
+    }
+  ],
   "captureMeta": {
     "bitmapScale": 1,
     "sx": 0,
@@ -416,6 +464,29 @@
     "sw": 1000,
     "sh": 656,
     "viewportWidth": 1000
+  },
+  "chromeDetection": {
+    "scrolled": 120,
+    "count": 2,
+    "top": {
+      "id": 0,
+      "rect": {
+        "height": 56,
+        "left": 0,
+        "top": 0,
+        "width": 1000
+      }
+    },
+    "bottom": {
+      "id": 1,
+      "rect": {
+        "height": 88,
+        "left": 0,
+        "top": 712,
+        "width": 1000
+      }
+    },
+    "hidden": 2
   },
   "probe2D": {
     "regions": 1,
@@ -429,33 +500,8 @@
         "width": 1000
       }
     ],
-    "fixed": [],
-    "bottomBars": [
-      {
-        "rect": {
-          "height": 88,
-          "left": 0,
-          "top": 712,
-          "width": 1000
-        },
-        "viewportRect": {
-          "height": 88,
-          "left": 0,
-          "top": 712,
-          "width": 1000
-        }
-      }
-    ]
+    "fixed": []
   },
-  "regionScoring": [
-    {
-      "index": 0,
-      "score": 2.79,
-      "areaRatio": 0.82,
-      "overflowRatio": 1,
-      "selected": true
-    }
-  ],
   "regions": [
     {
       "index": 0,
@@ -556,22 +602,27 @@
     }
   ],
   "fixedPlan": {
-    "top": null,
-    "bottom": null,
-    "bottomBar": {
+    "source": "dynamic-chrome-detection",
+    "top": {
+      "id": 0,
       "rect": {
-        "height": 88,
+        "height": 56,
         "left": 0,
-        "top": 712,
+        "top": 0,
         "width": 1000
-      },
-      "viewportRect": {
+      }
+    },
+    "bottom": {
+      "id": 1,
+      "rect": {
         "height": 88,
         "left": 0,
         "top": 712,
         "width": 1000
       }
     },
-    "hiddenCount": 0
+    "reservedBottomCss": 88,
+    "bodyBottomCss": 2936,
+    "finalCssHeight": 3024
   }
 }

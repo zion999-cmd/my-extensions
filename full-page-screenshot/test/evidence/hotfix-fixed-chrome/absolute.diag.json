@@ -1,0 +1,49 @@
+{
+  "chrome": {
+    "scrolled": 120,
+    "count": 2,
+    "top": {
+      "id": 0,
+      "rect": {
+        "height": 52,
+        "left": 0,
+        "top": 0,
+        "width": 1000
+      }
+    },
+    "bottom": {
+      "id": 1,
+      "rect": {
+        "height": 84,
+        "left": 0,
+        "top": 696,
+        "width": 1000
+      }
+    },
+    "hidden": 2
+  },
+  "plan": {
+    "source": "dynamic-chrome-detection",
+    "top": {
+      "id": 0,
+      "rect": {
+        "height": 52,
+        "left": 0,
+        "top": 0,
+        "width": 1000
+      }
+    },
+    "bottom": {
+      "id": 1,
+      "rect": {
+        "height": 84,
+        "left": 0,
+        "top": 696,
+        "width": 1000
+      }
+    },
+    "reservedBottomCss": 84,
+    "bodyBottomCss": 2732,
+    "finalCssHeight": 2816
+  }
+}

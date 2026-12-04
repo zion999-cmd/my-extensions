@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx98lyjwuiycp",
-  "startedAt": "2026-12-04T17:08:04.268Z",
-  "finishedAt": "2026-12-04T17:08:14.493Z",
-  "extensionVersion": "5.0.0",
+  "sessionId": "smx99ah8xgni2g",
+  "startedAt": "2026-12-04T17:27:08.241Z",
+  "finishedAt": "2026-12-04T17:27:19.040Z",
+  "extensionVersion": "5.0.1",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1384090333,
+    "id": 1720508003,
     "url": "http://localhost:8720/test/t04-virtual.html",
     "title": "T04 虚拟列表（节点数/字符数相同，内容不同）"
   },
@@ -716,6 +716,23 @@
         },
         "cssY": 9020,
         "cssX": 0
+      },
+      {
+        "frameId": "chrome-top",
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 1000,
+          "h": 60
+        },
+        "dest": {
+          "x": 0,
+          "y": 0,
+          "w": 1000,
+          "h": 60
+        },
+        "cssY": 0,
+        "cssX": 0
       }
     ]
   },
@@ -757,15 +774,25 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:08:14.027Z"
+      "at": "2026-12-04T17:27:18.616Z"
+    },
+    {
+      "reason": "位图与 CSS 尺寸比例不一致",
+      "detail": {
+        "cssY": 0,
+        "measuredX": 1,
+        "measuredY": 11.667,
+        "expected": 1
+      },
+      "at": "2026-12-04T17:27:18.618Z"
     }
   ],
   "errors": [],
   "timings": {
-    "probe": 310,
-    "capture2D": 1796404094027,
-    "compose": 466,
-    "total": 10224
+    "probe": 311,
+    "capture2D": 1796405238616,
+    "compose": 424,
+    "total": 10798
   },
   "reprobe": {
     "changed": false,
@@ -780,10 +807,26 @@
   },
   "mode": "region",
   "initialScroll": {
-    "docH": 700,
-    "x": 0,
-    "y": 0
+    "doc": {
+      "x": 0,
+      "y": 0
+    },
+    "regions": [
+      {
+        "left": 0,
+        "top": 0
+      }
+    ]
   },
+  "regionScoring": [
+    {
+      "index": 0,
+      "score": 2.751,
+      "areaRatio": 0.914,
+      "overflowRatio": 1,
+      "selected": true
+    }
+  ],
   "captureMeta": {
     "bitmapScale": 1,
     "sx": 0,
@@ -791,6 +834,21 @@
     "sw": 1000,
     "sh": 640,
     "viewportWidth": 1000
+  },
+  "chromeDetection": {
+    "scrolled": 120,
+    "count": 1,
+    "top": {
+      "id": 0,
+      "rect": {
+        "height": 60,
+        "left": 0,
+        "top": 0,
+        "width": 1000
+      }
+    },
+    "bottom": null,
+    "hidden": 1
   },
   "probe2D": {
     "regions": 1,
@@ -804,18 +862,8 @@
         "width": 1000
       }
     ],
-    "fixed": [],
-    "bottomBars": []
+    "fixed": []
   },
-  "regionScoring": [
-    {
-      "index": 0,
-      "score": 2.751,
-      "areaRatio": 0.914,
-      "overflowRatio": 1,
-      "selected": true
-    }
-  ],
   "regions": [
     {
       "index": 0,
@@ -1056,9 +1104,19 @@
     }
   ],
   "fixedPlan": {
-    "top": null,
+    "source": "dynamic-chrome-detection",
+    "top": {
+      "id": 0,
+      "rect": {
+        "height": 60,
+        "left": 0,
+        "top": 0,
+        "width": 1000
+      }
+    },
     "bottom": null,
-    "bottomBar": null,
-    "hiddenCount": 0
+    "reservedBottomCss": 0,
+    "bodyBottomCss": 9660,
+    "finalCssHeight": 9660
   }
 }

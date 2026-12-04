@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx98lprk3hhlg",
-  "startedAt": "2026-12-04T17:07:52.880Z",
-  "finishedAt": "2026-12-04T17:07:55.945Z",
-  "extensionVersion": "5.0.0",
+  "sessionId": "smx99a7dbsea1y",
+  "startedAt": "2026-12-04T17:26:55.439Z",
+  "finishedAt": "2026-12-04T17:26:59.101Z",
+  "extensionVersion": "5.0.1",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 168930386,
+    "id": 1921080008,
     "url": "http://localhost:8720/test/t2-static-sidebar.html",
     "title": "T5 静态侧栏 + 滚动正文"
   },
@@ -310,7 +310,7 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:07:55.794Z"
+      "at": "2026-12-04T17:26:58.949Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -320,7 +320,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:55.795Z"
+      "at": "2026-12-04T17:26:58.950Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -330,7 +330,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:55.795Z"
+      "at": "2026-12-04T17:26:58.950Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -340,7 +340,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:55.795Z"
+      "at": "2026-12-04T17:26:58.950Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -350,15 +350,15 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:55.795Z"
+      "at": "2026-12-04T17:26:58.950Z"
     }
   ],
   "errors": [],
   "timings": {
-    "probe": 310,
-    "capture2D": 1796404075794,
-    "compose": 151,
-    "total": 3064
+    "probe": 309,
+    "capture2D": 1796405218949,
+    "compose": 152,
+    "total": 3662
   },
   "reprobe": {
     "changed": false,
@@ -373,10 +373,26 @@
   },
   "mode": "region",
   "initialScroll": {
-    "docH": 800,
-    "x": 0,
-    "y": 0
+    "doc": {
+      "x": 0,
+      "y": 0
+    },
+    "regions": [
+      {
+        "left": 0,
+        "top": 0
+      }
+    ]
   },
+  "regionScoring": [
+    {
+      "index": 0,
+      "score": 2.295,
+      "areaRatio": 0.73,
+      "overflowRatio": 1,
+      "selected": true
+    }
+  ],
   "captureMeta": {
     "bitmapScale": 1,
     "sx": 324,
@@ -384,6 +400,13 @@
     "sw": 876,
     "sh": 800,
     "viewportWidth": 1200
+  },
+  "chromeDetection": {
+    "scrolled": 120,
+    "count": 0,
+    "top": null,
+    "bottom": null,
+    "hidden": 0
   },
   "probe2D": {
     "regions": 1,
@@ -397,18 +420,8 @@
         "width": 876
       }
     ],
-    "fixed": [],
-    "bottomBars": []
+    "fixed": []
   },
-  "regionScoring": [
-    {
-      "index": 0,
-      "score": 2.295,
-      "areaRatio": 0.73,
-      "overflowRatio": 1,
-      "selected": true
-    }
-  ],
   "regions": [
     {
       "index": 0,
@@ -495,9 +508,11 @@
     }
   ],
   "fixedPlan": {
+    "source": "dynamic-chrome-detection",
     "top": null,
     "bottom": null,
-    "bottomBar": null,
-    "hiddenCount": 0
+    "reservedBottomCss": 0,
+    "bodyBottomCss": 2800,
+    "finalCssHeight": 2800
   }
 }

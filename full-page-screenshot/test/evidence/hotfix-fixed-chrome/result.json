@@ -1,0 +1,157 @@
+{
+  "at": "2026-12-04T17:25:29.378Z",
+  "total": 30,
+  "failed": 0,
+  "results": [
+    {
+      "name": "flex: 输入框恰好出现 1 次",
+      "ok": true,
+      "detail": "1 段 · 画布 1000×2816"
+    },
+    {
+      "name": "flex: 检测到 chrome 并预留底部空间",
+      "ok": true,
+      "detail": "top=有 bottom=84px 预留=84"
+    },
+    {
+      "name": "flex: 正文覆盖完整",
+      "ok": true,
+      "detail": "2680/2680"
+    },
+    {
+      "name": "flex: 输入框上方仍是正文区",
+      "ok": true,
+      "detail": "[255,255,255]"
+    },
+    {
+      "name": "flex: 页面已恢复",
+      "ok": true,
+      "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
+    },
+    {
+      "name": "fixed: 输入框恰好出现 1 次",
+      "ok": true,
+      "detail": "1 段 · 画布 1000×2816"
+    },
+    {
+      "name": "fixed: 检测到 chrome 并预留底部空间",
+      "ok": true,
+      "detail": "top=有 bottom=84px 预留=84"
+    },
+    {
+      "name": "fixed: 正文覆盖完整",
+      "ok": true,
+      "detail": "2680/2680"
+    },
+    {
+      "name": "fixed: 输入框上方仍是正文区",
+      "ok": true,
+      "detail": "[255,255,255]"
+    },
+    {
+      "name": "fixed: 页面已恢复",
+      "ok": true,
+      "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
+    },
+    {
+      "name": "sticky: 输入框恰好出现 1 次",
+      "ok": true,
+      "detail": "1 段 · 画布 1000×2816"
+    },
+    {
+      "name": "sticky: 检测到 chrome 并预留底部空间",
+      "ok": true,
+      "detail": "top=有 bottom=84px 预留=84"
+    },
+    {
+      "name": "sticky: 正文覆盖完整",
+      "ok": true,
+      "detail": "2680/2680"
+    },
+    {
+      "name": "sticky: 输入框上方仍是正文区",
+      "ok": true,
+      "detail": "[255,255,255]"
+    },
+    {
+      "name": "sticky: 页面已恢复",
+      "ok": true,
+      "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
+    },
+    {
+      "name": "absolute: 输入框恰好出现 1 次",
+      "ok": true,
+      "detail": "1 段 · 画布 1000×2816"
+    },
+    {
+      "name": "absolute: 检测到 chrome 并预留底部空间",
+      "ok": true,
+      "detail": "top=有 bottom=84px 预留=84"
+    },
+    {
+      "name": "absolute: 正文覆盖完整",
+      "ok": true,
+      "detail": "2680/2680"
+    },
+    {
+      "name": "absolute: 输入框上方仍是正文区",
+      "ok": true,
+      "detail": "[255,255,255]"
+    },
+    {
+      "name": "absolute: 页面已恢复",
+      "ok": true,
+      "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
+    },
+    {
+      "name": "nested: 输入框恰好出现 1 次",
+      "ok": true,
+      "detail": "1 段 · 画布 1000×2789"
+    },
+    {
+      "name": "nested: 检测到 chrome 并预留底部空间",
+      "ok": true,
+      "detail": "top=有 bottom=57px 预留=57"
+    },
+    {
+      "name": "nested: 正文覆盖完整",
+      "ok": true,
+      "detail": "2680/2680"
+    },
+    {
+      "name": "nested: 输入框上方仍是正文区",
+      "ok": true,
+      "detail": "[255,255,255]"
+    },
+    {
+      "name": "nested: 页面已恢复",
+      "ok": true,
+      "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
+    },
+    {
+      "name": "gap: 输入框恰好出现 1 次",
+      "ok": true,
+      "detail": "1 段 · 画布 1000×2816"
+    },
+    {
+      "name": "gap: 检测到 chrome 并预留底部空间",
+      "ok": true,
+      "detail": "top=有 bottom=84px 预留=84"
+    },
+    {
+      "name": "gap: 正文覆盖完整",
+      "ok": true,
+      "detail": "2680/2680"
+    },
+    {
+      "name": "gap: 输入框上方仍是正文区",
+      "ok": true,
+      "detail": "[255,255,255]"
+    },
+    {
+      "name": "gap: 页面已恢复",
+      "ok": true,
+      "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
+    }
+  ]
+}

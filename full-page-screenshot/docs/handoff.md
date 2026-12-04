@@ -181,3 +181,12 @@ manifest.json             background.type = "module"，版本 3.0.0
 - `capture-full` / PDF / 区域截图统一写库；预览页以 ES module 导入并直接读取。
 - 预览页不再通过 SW 端口接收图像数据 → SW 重启不再导致「数据已过期」。
 - 采集 API 默认不再返回 base64（避免 7MB 消息）；测试用 `returnBase64: true`。
+
+## v5.0.2（固定区域去重回归修复）
+
+- `scroll-2d`：新增 `detectChrome()`（滚动前后 rect 对比）+ `hideChrome()`；删除基于
+  `position` 的 `hideFixed2D()` 与静态 `bottomBars` 启发式。
+- 基准图拆两张：`baseWithChrome`（仅用于补画 overlay）与 `baseClean`（画布底层）。
+- 画布高度 = 正文下沿 + 独立预留的底部 chrome 高度（不覆盖最后一段正文）。
+- 新增 `snapshotScrolls2D()/restoreScrolls2D()`：所有区域滚动位置 + chrome 标记全量还原。
+- 永久回归用例：`test/acceptance-fixed-chrome.js`（6 种固定输入区变体，30 条断言）。

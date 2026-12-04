@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx98l6ezk6gcn",
-  "startedAt": "2026-12-04T17:07:27.804Z",
-  "finishedAt": "2026-12-04T17:07:34.555Z",
-  "extensionVersion": "5.0.0",
+  "sessionId": "smx999mndg2412",
+  "startedAt": "2026-12-04T17:26:28.585Z",
+  "finishedAt": "2026-12-04T17:26:35.980Z",
+  "extensionVersion": "5.0.1",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 476987759,
+    "id": 1517927370,
     "url": "http://localhost:8720/test/t2-horizontal.html",
     "title": "T2 横向滚动"
   },
@@ -547,6 +547,23 @@
         },
         "cssY": 74,
         "cssX": 2424
+      },
+      {
+        "frameId": "chrome-top",
+        "src": {
+          "x": 0,
+          "y": 0,
+          "w": 800,
+          "h": 50
+        },
+        "dest": {
+          "x": 0,
+          "y": 0,
+          "w": 800,
+          "h": 50
+        },
+        "cssY": 0,
+        "cssX": 0
       }
     ]
   },
@@ -588,7 +605,7 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:07:34.412Z"
+      "at": "2026-12-04T17:26:35.834Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -598,7 +615,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -608,7 +625,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -618,7 +635,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -628,7 +645,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -638,7 +655,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -648,7 +665,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -658,7 +675,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -668,7 +685,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -678,7 +695,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -688,7 +705,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -698,15 +715,25 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:07:34.413Z"
+      "at": "2026-12-04T17:26:35.835Z"
+    },
+    {
+      "reason": "位图与 CSS 尺寸比例不一致",
+      "detail": {
+        "cssY": 0,
+        "measuredX": 0.248,
+        "measuredY": 12,
+        "expected": 1
+      },
+      "at": "2026-12-04T17:26:35.835Z"
     }
   ],
   "errors": [],
   "timings": {
-    "probe": 309,
-    "capture2D": 1796404054411,
-    "compose": 143,
-    "total": 6751
+    "probe": 310,
+    "capture2D": 1796405195834,
+    "compose": 146,
+    "total": 7395
   },
   "reprobe": {
     "changed": false,
@@ -721,10 +748,26 @@
   },
   "mode": "region",
   "initialScroll": {
-    "docH": 600,
-    "x": 0,
-    "y": 0
+    "doc": {
+      "x": 0,
+      "y": 0
+    },
+    "regions": [
+      {
+        "left": 0,
+        "top": 0
+      }
+    ]
   },
+  "regionScoring": [
+    {
+      "index": 0,
+      "score": 2.815,
+      "areaRatio": 0.917,
+      "overflowRatio": 1,
+      "selected": true
+    }
+  ],
   "captureMeta": {
     "bitmapScale": 1,
     "sx": 0,
@@ -732,6 +775,21 @@
     "sw": 800,
     "sh": 550,
     "viewportWidth": 800
+  },
+  "chromeDetection": {
+    "scrolled": 24,
+    "count": 1,
+    "top": {
+      "id": 0,
+      "rect": {
+        "height": 50,
+        "left": 0,
+        "top": 0,
+        "width": 800
+      }
+    },
+    "bottom": null,
+    "hidden": 1
   },
   "probe2D": {
     "regions": 1,
@@ -745,18 +803,8 @@
         "width": 800
       }
     ],
-    "fixed": [],
-    "bottomBars": []
+    "fixed": []
   },
-  "regionScoring": [
-    {
-      "index": 0,
-      "score": 2.815,
-      "areaRatio": 0.917,
-      "overflowRatio": 1,
-      "selected": true
-    }
-  ],
   "regions": [
     {
       "index": 0,
@@ -927,9 +975,19 @@
     }
   ],
   "fixedPlan": {
-    "top": null,
+    "source": "dynamic-chrome-detection",
+    "top": {
+      "id": 0,
+      "rect": {
+        "height": 50,
+        "left": 0,
+        "top": 0,
+        "width": 800
+      }
+    },
     "bottom": null,
-    "bottomBar": null,
-    "hiddenCount": 0
+    "reservedBottomCss": 0,
+    "bodyBottomCss": 624,
+    "finalCssHeight": 624
   }
 }
