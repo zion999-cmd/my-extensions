@@ -86,6 +86,7 @@ function finish() {
     $("loading").hidden = true;
     image.hidden = false;
     for (const id of ["saveBtn", "saveJpgBtn", "copyBtn", "zoomBtn"]) $(id).disabled = false;
+  applyFormatLabels();
     const meta = state.meta;
     const how =
       meta.mode === "full" ? (meta.blocks > 1 ? `${meta.blocks} 块一次成型` : "一次成型") : meta.scrollMode === "kernel"
@@ -99,7 +100,8 @@ function finish() {
               : "单屏";
     $("meta").textContent = [
       `${meta.width} × ${meta.height} px`,
-      meta.quality ? `${meta.quality.toFixed(2).replace(/0$/, "")}x` : "",
+      meta.quality ? `${meta.quality.toFixed(2).replace(/\.?0+$/, "")}x 原生` : "",
+      meta.format === "jpeg" ? `保存为 JPEG ${Math.round((meta.jpegQuality || 0.92) * 100)}` : "保存为 PNG",
       how,
       formatBytes(meta.bytes),
     ]
@@ -134,7 +136,19 @@ function triggerDownload(href, filename) {
   showToast(`已保存 ${filename}`);
 }
 
-async function finishPdf() {
+/** 按用户选的输出格式决定主按钮文案与默认保存格式 */
+function applyFormatLabels() {
+  const fmt = state.meta && state.meta.format === "jpeg" ? "jpeg" : "png";
+  const labels = { png: ["保存 PNG", "另存 JPEG"], jpeg: ["保存 JPEG", "另存 PNG"] };
+  $("saveBtn").textContent = labels[fmt][0];
+  $("saveJpgBtn").textContent = labels[fmt][1];
+}
+
+function currentJpegQuality() {
+  return (state.meta && state.meta.jpegQuality) || 0.92;
+}
+
+function finishPdf() {
   const meta = state.meta;
   $("loading").hidden = true;
   $("pdfView").data = state.objectUrl;
@@ -176,7 +190,7 @@ function printPdf() {
 async function download(kind) {
   if (!state.assembled) return;
 
-  if (kind === "jpg") {
+  if (kind === "jpeg") {
     // JPEG 要重新编码：用 canvas 转一次，顺便铺白底（否则透明区会变黑）
     const image = $("shot");
     const canvas = document.createElement("canvas");
@@ -186,7 +200,9 @@ async function download(kind) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    const blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", currentJpegQuality()),
+    );
     if (!blob) {
       showToast("JPG 编码失败", "error");
       return;
@@ -333,20 +349,25 @@ bootStreaming();
 
 /* ─────────────────────────────────── 交互 ─────────────────────────────────── */
 
-$("saveBtn").addEventListener("click", () => {
-  if (state.meta && state.meta.mime === "application/pdf") downloadPdf();
-  else download("png");
-});
+function savePrimary() {
+  if (state.meta && state.meta.mime === "application/pdf") return downloadPdf();
+  return download(state.meta && state.meta.format === "jpeg" ? "jpeg" : "png");
+}
+
+function saveSecondary() {
+  return download(state.meta && state.meta.format === "jpeg" ? "png" : "jpeg");
+}
+
+$("saveBtn").addEventListener("click", savePrimary);
+$("saveJpgBtn").addEventListener("click", saveSecondary);
 $("printBtn").addEventListener("click", printPdf);
-$("saveJpgBtn").addEventListener("click", () => download("jpg"));
 $("copyBtn").addEventListener("click", copyImage);
 $("zoomBtn").addEventListener("click", toggleZoom);
 
 document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
     event.preventDefault();
-    if (state.meta && state.meta.mime === "application/pdf") downloadPdf();
-    else download("png");
+    savePrimary();
   }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c" && state.assembled) {
     // 不拦截选中文本的复制，只在没选中内容时复制图片

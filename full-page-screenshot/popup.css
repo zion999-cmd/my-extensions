@@ -242,13 +242,37 @@ button[disabled] {
   align-items: center;
 }
 
+.status.ok {
+  background: color-mix(in oklab, #16a34a 10%, var(--bg));
+  color: #15803d;
+}
+
+@media (prefers-color-scheme: dark) {
+  .status.ok {
+    background: color-mix(in oklab, #16a34a 18%, var(--bg));
+    color: #4ade80;
+  }
+}
+
 .status.error {
   background: #fef2f2;
   color: var(--danger);
 }
 
 @media (prefers-color-scheme: dark) {
-  .status.error {
+  .status.ok {
+  background: color-mix(in oklab, #16a34a 10%, var(--bg));
+  color: #15803d;
+}
+
+@media (prefers-color-scheme: dark) {
+  .status.ok {
+    background: color-mix(in oklab, #16a34a 18%, var(--bg));
+    color: #4ade80;
+  }
+}
+
+.status.error {
     background: #2a1414;
   }
 }

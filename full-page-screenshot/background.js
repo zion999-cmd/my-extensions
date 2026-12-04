@@ -111,15 +111,16 @@ function pagePrepare(options) {
   document.documentElement.appendChild(style);
   document.documentElement.style.scrollBehavior = "auto";
 
-  // ── 展开内部滚动容器：让它按内容高度撑开，整页变成一张长页 ──
-  const de = document.documentElement;
-  let scroller = null;
-  if (de.scrollHeight - de.clientHeight <= 40) {
-    let best = null;
+  // ── 展开所有内部滚动容器 ──
+  // 左右分栏各自滚动的布局（编辑器 / 后台）里，只展开最大的那个是不够的：
+  // 页面高度仍然取决于外层 shell，结果只能截到一屏。
+  const de2 = document.documentElement;
+  const scrollers = [];
+  {
     let scanned = 0;
     for (const node of document.querySelectorAll("*")) {
       if (scanned++ > 4000) break;
-      if (node === de || node === document.body) continue;
+      if (node === de2 || node === document.body) continue;
       let cs;
       try {
         cs = getComputedStyle(node);
@@ -127,54 +128,79 @@ function pagePrepare(options) {
         continue;
       }
       if (!/(auto|scroll|overlay)/.test(cs.overflowY)) continue;
-      const delta = node.scrollHeight - node.clientHeight;
-      if (delta < 40) continue;
-      if (!best || delta > best.delta) best = { node, delta };
+      if (node.scrollHeight - node.clientHeight < 40) continue;
+      scrollers.push(node);
     }
-    scroller = best ? best.node : null;
   }
 
-  state.scroller = scroller;
-  if (scroller) {
-    state.prevScrollerTop = scroller.scrollTop;
-    state.scrollerHeight = scroller.scrollHeight;
-    remember(scroller, ["height", "maxHeight", "overflow", "overflowY"]);
-    scroller.style.height = `${scroller.scrollHeight}px`;
-    scroller.style.maxHeight = "none";
-    scroller.style.overflow = "visible";
+  state.scrollers = scrollers;
+  const relaxed = new Set();
 
-    // 祖先容器里凡是有裁剪/定高的，一并放开，否则撑不开
-    let parent = scroller.parentElement;
+  /** 逐级放开祖先：定高、限高、裁剪、以及 position:fixed/absolute 的外壳 */
+  const relaxAncestors = (node) => {
+    let parent = node.parentElement;
     let depth = 0;
-    while (parent && parent !== de && depth++ < 12) {
-      const cs = getComputedStyle(parent);
-      if (cs.overflowY !== "visible" || cs.height !== "auto" || cs.maxHeight !== "none") {
-        remember(parent, ["height", "maxHeight", "overflow", "overflowY"]);
-        parent.style.height = "auto";
-        parent.style.maxHeight = "none";
-        parent.style.overflow = "visible";
+    while (parent && parent !== de2 && depth++ < 20) {
+      if (!relaxed.has(parent)) {
+        const cs = getComputedStyle(parent);
+        const needsHeight = cs.height !== "auto" || cs.maxHeight !== "none";
+        const needsOverflow = cs.overflowY !== "visible" || cs.overflowX !== "visible";
+        const outOfFlow = cs.position === "fixed" || cs.position === "absolute";
+        if (needsHeight || needsOverflow || outOfFlow) {
+          remember(parent, [
+            "height",
+            "maxHeight",
+            "overflow",
+            "overflowX",
+            "overflowY",
+            "position",
+            "top",
+            "left",
+            "right",
+            "bottom",
+          ]);
+          parent.style.height = "auto";
+          parent.style.maxHeight = "none";
+          parent.style.overflow = "visible";
+          if (outOfFlow) {
+            // fixed/absolute 的外壳不参与文档流，页面高度永远是视口 → 临时改为静态
+            parent.style.position = "static";
+            parent.style.top = "auto";
+            parent.style.left = "auto";
+            parent.style.right = "auto";
+            parent.style.bottom = "auto";
+          }
+          relaxed.add(parent);
+        }
       }
       parent = parent.parentElement;
     }
+  };
+
+  for (const el of scrollers) {
+    remember(el, ["height", "maxHeight", "overflow", "overflowY"]);
+    el.style.height = `${el.scrollHeight}px`;
+    el.style.maxHeight = "none";
+    el.style.overflow = "visible";
+    relaxAncestors(el);
   }
 
-  // 只有在「展开滚动容器后页面仍然撑不开」时，才动 html/body。
-  // 否则会把页面自己的定高布局（例如 body{height:40000px}）压塌。
-  if (scroller) {
-    const grown = document.documentElement.scrollHeight;
-    if (grown <= window.innerHeight + 40) {
-      for (const node of [document.body, de]) {
-        if (!node) continue;
-        const cs = getComputedStyle(node);
-        if (cs.height !== "auto" || cs.overflowY !== "visible") {
-          remember(node, ["height", "maxHeight", "overflow", "overflowY"]);
-          node.style.height = "auto";
-          node.style.maxHeight = "none";
-          node.style.overflow = "visible";
-        }
+  // 有滚动容器时，html/body 的定高与 overflow:hidden 必然要放开，否则文档高度仍是视口
+  if (scrollers.length) {
+    for (const node of [document.body, de2]) {
+      if (!node) continue;
+      const cs = getComputedStyle(node);
+      if (cs.height !== "auto" || cs.maxHeight !== "none" || cs.overflowY !== "visible") {
+        remember(node, ["height", "maxHeight", "overflow", "overflowY"]);
+        node.style.height = "auto";
+        node.style.maxHeight = "none";
+        node.style.overflow = "visible";
       }
     }
   }
+
+  state.scroller = scrollers[0] || null;
+  if (scrollers[0]) state.prevScrollerTop = scrollers[0].scrollTop;
 
   // ── 隐藏固定层：对话框、吸顶导航、悬浮按钮。整页只有一次渲染，
   //    隐藏它们才不会遮挡内容（默认开启）。 ──
@@ -187,7 +213,7 @@ function pagePrepare(options) {
     const hideRules = [];
     for (const el of document.querySelectorAll("*")) {
       if (hidden > 200) break;
-      if (el === de || el === document.body) continue;
+      if (el === de2 || el === document.body) continue;
       const cs = getComputedStyle(el);
       if (cs.position !== "fixed" && cs.position !== "sticky") continue;
       if (cs.display === "none" || cs.visibility === "hidden") continue;
@@ -209,7 +235,8 @@ function pagePrepare(options) {
       requestAnimationFrame(() => {
         resolve({
           hidden,
-          expanded: !!scroller,
+          expanded: scrollers.length > 0,
+          expandedCount: scrollers.length,
           contentH: Math.max(
             document.documentElement.scrollHeight,
             document.body ? document.body.scrollHeight : 0,
@@ -428,6 +455,16 @@ function rememberSession(session) {
   return session;
 }
 
+/** 页面当前设备像素比（SW 里取不到，需注入读取） */
+function pageDpr() {
+  return window.devicePixelRatio || 1;
+}
+
+async function getPageDpr(tabId) {
+  const dpr = await run(tabId, pageDpr).catch(() => 1);
+  return Math.max(1, Number(dpr) || 1);
+}
+
 async function debuggerSend(tabId, method, params) {
   return chrome.debugger.sendCommand({ tabId }, method, params);
 }
@@ -476,13 +513,12 @@ async function composeBlocks(blocks, outScale) {
 
 /**
  * 一次成型截取整页。
- * options: { quality: 1|2|3, hideFixed: boolean, lazyPrep: boolean }
+ * options: { hideFixed, lazyPrep, format: 'png'|'jpeg', jpegQuality }
  */
 async function captureFullPage(tabId, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
 
-  const quality = Math.min(3, Math.max(1, Number(options.quality) || 2));
   const probe = await run(tabId, probeLayout);
   if (!probe) throw new Error("无法读取页面");
 
@@ -509,13 +545,15 @@ async function captureFullPage(tabId, options = {}) {
     const cssW = Math.max(1, Math.ceil(css.width), Math.ceil(prep.contentW || 0));
     const cssH = Math.max(1, Math.ceil(css.height));
 
-    // 输出倍率：用户选的清晰度，但要受「画布上限 / 总像素上限」约束。
-    // 后者是为了避免 2x 输出一张 1 亿像素的 PNG —— 编码和传输本身就要几十秒。
-    const requested = quality;
-    let outScale = requested;
+    // 像素倍率只由屏幕本身决定（Retina 就是 2x），**不做放大**：
+    // 放大不会增加任何信息，只会让文件变大。清晰度由「输出格式 + JPEG 质量」决定。
+    const naturalScale = Math.max(1, probe.dpr || 1);
+    const requested = naturalScale;
+    let outScale = naturalScale;
     outScale = Math.min(outScale, MAX_CANVAS_DIM / cssH, Math.sqrt(MAX_CANVAS_AREA / (cssW * cssH)));
     outScale = Math.min(outScale, Math.sqrt(MAX_OUTPUT_PIXELS / (cssW * cssH)));
     outScale = Math.max(0.25, Math.floor(outScale * 100) / 100);
+    // 只有在超出画布/像素上限时才会低于屏幕倍率（此时如实提示）
     const qualityReduced = outScale < requested - 0.001;
 
     // 单块渲染的上限是 16384 设备像素，按需分块（同一帧内的切片，拼起来无接缝）
@@ -586,10 +624,13 @@ async function captureFullPage(tabId, options = {}) {
       quality: outScale,
       qualityRequested: requested,
       qualityReduced,
+      format: options.format === "jpeg" ? "jpeg" : "png",
+      jpegQuality: Math.min(1, Math.max(0.3, Number(options.jpegQuality) || 0.92)),
       cssWidth: cssW,
       cssHeight: cssH,
       hiddenFixed: prep.hidden,
       expanded: prep.expanded,
+      expandedCount: prep.expandedCount,
       title: tab.title || probe.title || "",
       url: tab.url || "",
       mode: "full",
@@ -674,6 +715,8 @@ async function capturePdf(tabId, options = {}) {
       bytes: Math.round((base64.length * 3) / 4),
       blocks: 1,
       quality: 1,
+      format: options.format === "jpeg" ? "jpeg" : "png",
+      jpegQuality: Math.min(1, Math.max(0.3, Number(options.jpegQuality) || 0.92)),
       cssWidth: cssW,
       cssHeight: cssH,
       hiddenFixed: prep ? prep.hidden : 0,
@@ -695,7 +738,7 @@ async function capturePdf(tabId, options = {}) {
 async function captureViewport(tabId, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = Math.min(3, Math.max(1, Number(options.quality) || 2));
+  const quality = await getPageDpr(tabId); // 屏幕原生像素，不放大
 
   let attached = false;
   try {
@@ -741,7 +784,7 @@ async function captureViewport(tabId, options = {}) {
 async function captureRegion(tabId, rect, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   await activateTab(tab);
-  const quality = Math.min(3, Math.max(1, Number(options.quality) || 2));
+  const quality = await getPageDpr(tabId);
 
   let attached = false;
   try {
@@ -848,6 +891,8 @@ chrome.runtime.onConnect.addListener((port) => {
       bytes: session.bytes,
       quality: session.quality,
       qualityRequested: session.qualityRequested || 0,
+      format: session.format || "png",
+      jpegQuality: session.jpegQuality || 0.92,
       blocks: session.blocks,
       hiddenFixed: session.hiddenFixed,
       expanded: session.expanded,
@@ -897,7 +942,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: true, started: true });
 
       try {
-        const options = { quality: message.quality, hideFixed: message.hideFixed };
+        const options = {
+          hideFixed: message.hideFixed,
+          format: message.format,
+          jpegQuality: message.jpegQuality,
+        };
         let session;
         if (message.mode === "pdf") session = await capturePdf(tabId, options);
         else if (message.mode === "viewport") session = await captureViewport(tabId, options);
@@ -941,7 +990,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       try {
         if (!(await hasDebuggerPermission())) throw new Error("需要先授权高保真渲染");
-        const session = await captureRegion(tabId, message.rect, { quality: message.quality });
+        const session = await captureRegion(tabId, message.rect, {
+          format: message.format,
+          jpegQuality: message.jpegQuality,
+        });
         await openViewer(session);
         sendResponse({ ok: true });
       } catch (error) {

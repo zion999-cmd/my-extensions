@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>左右独立滚动 · 自测页</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+
+      /* 典型的后台/编辑器布局：app shell 用 fixed + flex，两栏各自滚动 */
+      #shell { position: fixed; inset: 0; display: flex; }
+
+      #left, #right { height: 100%; overflow-y: auto; overflow-x: hidden; }
+      #left { flex: 0 0 320px; background: #f5f6f8; border-right: 1px solid #ddd; }
+      #right { flex: 1; background: #fff; }
+
+      .item { height: 500px; display: flex; align-items: flex-start; padding: 16px; font: 20px/1.3 sans-serif; color: rgba(0,0,0,.6); }
+
+      /* 左栏 6 块（3000px 内容），右栏 4 块（2000px 内容） */
+      .l1 { background: rgb(210, 60, 60); }
+      .l2 { background: rgb(220, 120, 50); }
+      .l3 { background: rgb(215, 190, 60); }
+      .l4 { background: rgb(90, 180, 90); }
+      .l5 { background: rgb(70, 150, 200); }
+      .l6 { background: rgb(120, 100, 200); }
+
+      .r1 { background: rgb(40, 110, 180); }
+      .r2 { background: rgb(60, 170, 150); }
+      .r3 { background: rgb(180, 90, 160); }
+      .r4 { background: rgb(150, 150, 150); }
+    </style>
+  </head>
+  <body>
+    <div id="shell">
+      <aside id="left">
+        <div class="item l1">LEFT 1</div>
+        <div class="item l2">LEFT 2</div>
+        <div class="item l3">LEFT 3</div>
+        <div class="item l4">LEFT 4</div>
+        <div class="item l5">LEFT 5</div>
+        <div class="item l6">LEFT 6</div>
+      </aside>
+      <main id="right">
+        <div class="item r1">RIGHT 1</div>
+        <div class="item r2">RIGHT 2</div>
+        <div class="item r3">RIGHT 3</div>
+        <div class="item r4">RIGHT 4</div>
+      </main>
+    </div>
+  </body>
+</html>
