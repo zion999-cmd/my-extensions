@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx9amsk9y5vht",
-  "startedAt": "2026-12-04T18:04:42.393Z",
-  "finishedAt": "2026-12-04T18:04:44.092Z",
-  "extensionVersion": "5.0.2",
+  "sessionId": "smx9c5idgcfwx2",
+  "startedAt": "2026-12-04T18:47:15.268Z",
+  "finishedAt": "2026-12-04T18:47:16.970Z",
+  "extensionVersion": "5.0.3",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1781990398,
+    "id": 163862949,
     "url": "http://localhost:8720/test/t01-clarity.html",
     "title": "T01 清晰度基准（细线 / 小字 / 棋盘格）"
   },
@@ -55,7 +55,7 @@
         "w": 2000,
         "h": 1600
       },
-      "ms": 131
+      "ms": 135
     }
   ],
   "composition": {
@@ -82,10 +82,10 @@
   "errors": [],
   "timings": {
     "probe": 310,
-    "stabilize": 655,
-    "captureSingle": 131,
-    "compose": 20,
-    "total": 1699
+    "stabilize": 659,
+    "captureSingle": 135,
+    "compose": 18,
+    "total": 1702
   },
   "reprobe": {
     "changed": false,
@@ -102,38 +102,38 @@
   "stability": {
     "stable": true,
     "samples": 5,
-    "ms": 655,
+    "ms": 659,
     "timeline": [
       {
-        "t": 1796407482707,
+        "t": 1796410035582,
         "h": 800,
         "w": 1000,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796407482871,
+        "t": 1796410035747,
         "h": 800,
         "w": 1000,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796407483036,
+        "t": 1796410035912,
         "h": 800,
         "w": 1000,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796407483201,
+        "t": 1796410036075,
         "h": 800,
         "w": 1000,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796407483362,
+        "t": 1796410036240,
         "h": 800,
         "w": 1000,
         "pending": 0,

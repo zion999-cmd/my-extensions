@@ -19,7 +19,7 @@ import { markTiming, noteDegradation, noteError } from "./diagnostics.js";
 export const engineName = "scroll-2d";
 
 const STABLE_BUDGET_MS = 200;
-const MAX_STEPS = 160;
+const MAX_STEPS = 400; // 仅资源保护；触发时写入 protection/stopReason 并标 incomplete
 const CAPTURE_INTERVAL_MS = 620; // captureVisibleTab 限速 2 次/秒；留足余量避免配额错误
 const CAPTURE_RETRIES = 3;
 
@@ -633,126 +633,319 @@ async function captureFrame(tabId, windowId, clip, diag, state) {
  * 采集一个二维滚动区域。
  * @returns {{ frames, cssWidth, cssHeight, pixelScale, regions, full, coverage }}
  */
+/** 内容坐标的区间覆盖工具（用于二维完整性判定，而不是只看最大坐标） */
+function addInterval(list, from, to) {
+  if (to <= from) return;
+  list.push([from, to]);
+}
+function mergeIntervals(list) {
+  if (!list.length) return [];
+  const sorted = list.slice().sort((a, b) => a[0] - b[0]);
+  const out = [sorted[0].slice()];
+  for (const [s, e] of sorted.slice(1)) {
+    const last = out[out.length - 1];
+    if (s <= last[1] + 1) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
+}
+function intervalGaps(list, total) {
+  const merged = mergeIntervals(list);
+  const gaps = [];
+  let cursor = 0;
+  for (const [s, e] of merged) {
+    if (s > cursor + 1) gaps.push({ from: cursor, to: s });
+    cursor = Math.max(cursor, e);
+  }
+  if (total > cursor + 1) gaps.push({ from: cursor, to: total });
+  return gaps;
+}
+
+/**
+ * 采集一个滚动区域：**动态覆盖驱动**（v5.0.4）
+ *
+ * 与旧实现的区别：
+ *   - 不再预先算死 maxTop / stepY / yTargets（页面会在滚动中长高、容器高度会变）
+ *   - 每帧重新读取：真实滚动位置、当前 scrollHeight/scrollWidth、当前可见区域
+ *   - 覆盖用**区间**记录，能证明中间没有缺口（只比最大坐标是不够的）
+ *   - 高度变化会写时间线；最终高度需多次测量一致才判定 complete
+ *   - 高度大幅变化（虚拟列表重排）时，校验已采帧的坐标仍然有效，必要时整体重采一次
+ */
 async function captureRegion2D(tabId, windowId, probe, index, state, diag) {
-  const info = await runInPage(tabId, readRegion2D, [index]);
-  const maxLeft = info.maxLeft;
-  const maxTop = info.maxTop;
-  const stepX = Math.max(1, Math.floor(info.visibleWidth));
-  const stepY = Math.max(1, Math.floor(info.visibleHeight));
-
-  const xTargets = [];
-  for (let x = 0; x < maxLeft; x += stepX) xTargets.push(Math.min(x, maxLeft));
-  if (!xTargets.length || xTargets[xTargets.length - 1] !== maxLeft) xTargets.push(maxLeft);
-
-  const yTargets = [];
-  for (let y = 0; y < maxTop; y += stepY) yTargets.push(Math.min(y, maxTop));
-  if (!yTargets.length || yTargets[yTargets.length - 1] !== maxTop) yTargets.push(maxTop);
-
   const frames = [];
-  const covered = new Set();
+  const coveredX = []; // 内容坐标 x 区间
+  const coveredY = []; // 内容坐标 y 区间
+  const rects = []; // 已采帧的内容矩形 {x0,x1,y0,y1}
+  const heightTimeline = [];
+  let steps = 0;
+  let stopReason = null;
+  let protection = null;
+  let incomplete = null;
   let lastDigest = null;
   let sameCount = 0;
-  let steps = 0;
-  let incomplete = null;
 
-  for (const xTarget of xTargets) {
-    for (const yTarget of yTargets) {
-      if (steps++ >= MAX_STEPS) {
-        incomplete = incomplete || { reason: "达到单区域采集上限（资源保护）", at: { x: xTarget, y: yTarget } };
+  const readAll = async () => {
+    const live = await runInPage(tabId, readRegion2D, [index]);
+    heightTimeline.push({
+      t: Date.now(),
+      scrollHeight: live.scrollHeight,
+      scrollWidth: live.scrollWidth,
+      clientHeight: live.clientHeight,
+      clientWidth: live.clientWidth,
+      scrollTop: live.scrollTop,
+      scrollLeft: live.scrollLeft,
+      maxTop: live.maxTop,
+      maxLeft: live.maxLeft,
+    });
+    return live;
+  };
+
+  let live = await readAll();
+  let contentW = live.scrollWidth;
+  let contentH = live.scrollHeight;
+  const initial = { w: contentW, h: contentH };
+  let maxHeightSeen = contentH;
+
+  // 目标：从 (0,0) 开始，按列推进
+  let targetLeft = 0;
+  let targetTop = 0;
+  let relayoutMidcapture = false;
+  let lastContentH = contentH;
+  let retried = false;
+
+  const resetSweep = () => {
+    frames.length = 0;
+    coveredX.length = 0;
+    coveredY.length = 0;
+    rects.length = 0;
+    steps = 0;
+    stopReason = null;
+    lastDigest = null;
+    sameCount = 0;
+    targetLeft = 0;
+    targetTop = 0;
+    live = null;
+  };
+
+  let needsRetry = false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    while (true) {
+    if (steps >= MAX_STEPS) {
+      protection = "max-steps";
+      stopReason = `达到单区域帧数上限 ${MAX_STEPS}（资源保护）`;
+      break;
+    }
+
+    await runInPage(tabId, showPill, [
+      `采集区域 ${index + 1}/${probe.regions.length} · y=${Math.round(targetTop)}/${Math.round(contentH)} · 请勿切换标签页…`,
+    ]);
+    await runInPage(tabId, setRegionScroll, [{ index, left: targetLeft, top: targetTop }]);
+    await runInPage(tabId, waitStable, [STABLE_BUDGET_MS]);
+
+    // ① 真实状态（每帧重读，页面可能已变化）
+    live = await readAll();
+    contentW = live.scrollWidth;
+    contentH = live.scrollHeight;
+    maxHeightSeen = Math.max(maxHeightSeen, contentH);
+
+    /* 采集途中内容高度/宽度明显变化（虚拟列表重排、行高重算、内容替换）：
+     * 已采帧的坐标可能失效 → 记录，并在本轮结束后整体重采一次（有预算）。 */
+    if (steps > 1 && Math.abs(contentH - lastContentH) > 8) {
+      relayoutMidcapture = true;
+    }
+    lastContentH = contentH;
+
+    const clip = {
+      x: live.visibleLeft,
+      y: live.visibleTop,
+      width: live.visibleWidth,
+      height: live.visibleHeight,
+    };
+    if (clip.width < 4 || clip.height < 4) {
+      stopReason = "可见区域过小，无法继续采集";
+      break;
+    }
+
+    // ② 等内容真正渲染：内容指纹与上一帧相同且滚动未推进 → 再等一拍（有预算，不无限等）
+    const digest = await runInPage(tabId, digest2D, [index]);
+    const samePos = lastDigest && lastDigest.x === live.scrollLeft && lastDigest.y === live.scrollTop;
+    const sameContent = lastDigest && lastDigest.signature === digest.signature;
+    if (samePos && sameContent) {
+      sameCount += 1;
+      if (sameCount >= 2) {
+        stopReason = "滚动位置与内容均未变化（无法继续推进）";
         break;
       }
+      await runInPage(tabId, waitStable, [STABLE_BUDGET_MS * 2]);
+      live = await readAll();
+    } else {
+      sameCount = 0;
+    }
+    lastDigest = { signature: digest.signature, x: live.scrollLeft, y: live.scrollTop };
 
-      await runInPage(tabId, showPill, [
-        `采集区域 ${index + 1}/${probe.regions.length} · x=${xTarget} y=${yTarget} · 请勿切换标签页…`,
-      ]);
-      const moved = await runInPage(tabId, setRegionScroll, [{ index, left: xTarget, top: yTarget }]);
-      await runInPage(tabId, waitStable, [STABLE_BUDGET_MS]);
+    // ③ 采集
+    await runInPage(tabId, setPillVisible, [false]);
+    const shot = await captureFrame(tabId, windowId, clip, diag, state);
+    await runInPage(tabId, setPillVisible, [true]);
+    steps += 1;
 
-      // 每帧重测矩形与滚动位置（视口/容器变化自愈）
-      const live = await runInPage(tabId, readRegion2D, [index]);
-      const digest = await runInPage(tabId, digest2D, [index]);
-
-      const advanced = moved.scrollTop !== yTarget - stepY ? true : true; // 位置以 live 为准
-      const key = `${live.scrollLeft}:${live.scrollTop}`;
-      covered.add(key);
-
-      const clip = {
-        x: live.visibleLeft,
-        y: live.visibleTop,
-        width: live.visibleWidth,
-        height: live.visibleHeight,
-      };
-      if (clip.width < 4 || clip.height < 4) continue;
-
-      await runInPage(tabId, setPillVisible, [false]);
-      const shot = await captureFrame(tabId, windowId, clip, diag, state);
-      await runInPage(tabId, setPillVisible, [true]);
-
-      // 帧的 CSS 尺寸裁到容器内容范围内（越界部分不参与画布尺寸计算）
-      const maxW = Math.max(1, live.scrollWidth - live.scrollLeft);
-      const maxH = Math.max(1, live.scrollHeight - live.scrollTop);
-      const frameW = Math.min(clip.width, maxW);
-      const frameH = Math.min(clip.height, maxH);
-      if (frameW < 4 || frameH < 4) continue;
-
+    // ④ 帧的内容矩形（裁到内容范围内）并更新覆盖
+    const x0 = live.scrollLeft;
+    const y0 = live.scrollTop;
+    const x1 = Math.min(contentW, x0 + clip.width);
+    const y1 = Math.min(contentH, y0 + clip.height);
+    if (x1 > x0 + 1 && y1 > y0 + 1) {
+      addInterval(coveredX, x0, x1);
+      addInterval(coveredY, y0, y1);
+      rects.push({ x0, x1, y0, y1 });
       frames.push({
         id: frames.length,
-        cssX: live.rect.left + live.scrollLeft,
-        cssY: live.rect.top + live.scrollTop,
-        cssWidth: frameW,
-        cssHeight: frameH,
-        bitmapWidth: Math.min(shot.bitmapWidth, Math.round(frameW * shot.bitmapScale)),
-        bitmapHeight: Math.min(shot.bitmapHeight, Math.round(frameH * shot.bitmapScale)),
+        cssX: live.rect.left + x0,
+        cssY: live.rect.top + y0,
+        cssWidth: x1 - x0,
+        cssHeight: y1 - y0,
+        bitmapWidth: Math.min(shot.bitmapWidth, Math.round((x1 - x0) * shot.bitmapScale)),
+        bitmapHeight: Math.min(shot.bitmapHeight, Math.round((y1 - y0) * shot.bitmapScale)),
         bitmapScale: shot.bitmapScale,
         dataUrl: shot.dataUrl,
-        scrollLeft: live.scrollLeft,
-        scrollTop: live.scrollTop,
-        advanced,
+        scrollLeft: x0,
+        scrollTop: y0,
+        contentH,
+        contentW,
       });
+    }
 
+    if (diag) {
+      diag.frames.push({
+        kind: "scroll2d-frame",
+        regionIndex: index,
+        requested: { x: targetLeft, y: targetTop },
+        actual: { x: x0, y: y0 },
+        clip,
+        bitmap: { w: shot.bitmapWidth, h: shot.bitmapHeight },
+        bitmapScale: Number(shot.bitmapScale.toFixed(3)),
+        contentSize: { w: Math.round(contentW), h: Math.round(contentH) },
+        maxScroll: { x: live.maxLeft, y: live.maxTop },
+        digestCount: digest.count,
+      });
+    }
+
+    // ⑤ 从**未覆盖区域**决定下一次滚动目标（而不是预先算死的数组）
+    const bottomReached = y0 >= live.maxTop - 0.5 || y1 >= contentH - 1;
+    if (!bottomReached && y0 < live.maxTop - 0.5) {
+      targetTop = Math.min(live.maxTop, y1);
+      targetLeft = x0;
+      continue;
+    }
+
+    // 本列到底：看是否还有未覆盖的横向区域
+    const xGaps = intervalGaps(coveredX, contentW);
+    if (xGaps.length) {
+      // 下一列：从缺口起点开始，纵向重新扫
+      const nextLeft = xGaps[0].from;
+      targetLeft = Math.min(live.maxLeft, nextLeft);
+      targetTop = 0;
+      // 该列内的纵向未覆盖由后续循环自然补齐（y 从 0 开始扫）
+      continue;
+    }
+
+    // ⑥ 横向也覆盖完：检查纵向缺口（页面变高会产生新的未覆盖底部）
+    const yGaps = intervalGaps(coveredY, contentH);
+    const realGap = yGaps.filter((g) => g.to - g.from > 2);
+    if (realGap.length) {
+      targetTop = Math.min(live.maxTop, realGap[0].from);
+      targetLeft = x0;
+      continue;
+    }
+
+    // ⑦ 完成条件：到底 + 高度稳定 + 无缺口
+    const h2 = await readAll();
+    if (Math.abs(h2.scrollHeight - contentH) > 2) {
+      // 高度又变了（异步加载）→ 继续
+      contentH = h2.scrollHeight;
+      targetTop = Math.min(h2.maxTop, Math.max(0, y1 - clip.height));
+      targetLeft = x0;
+      continue;
+    }
+    stopReason = "complete";
+    contentH = h2.scrollHeight;
+    contentW = h2.scrollWidth;
+    if (relayoutMidcapture && attempt === 0) needsRetry = true;
+    break;
+    }
+
+    /* 采集中检测到重排 → 整体重采一次（坐标失效的区段通过重采修正） */
+    if (needsRetry) {
+      needsRetry = false;
       if (diag) {
-        diag.frames.push({
-          kind: "scroll2d-frame",
-          regionIndex: index,
-          requested: { x: xTarget, y: yTarget },
-          actual: { x: live.scrollLeft, y: live.scrollTop },
-          clip,
-          bitmap: { w: shot.bitmapWidth, h: shot.bitmapHeight },
-          bitmapScale: Number(shot.bitmapScale.toFixed(3)),
-          digestCount: digest.count,
+        diag.degradation.push({
+          reason: "采集途中内容重排，已整体重采一次以保证帧坐标有效",
+          detail: { initialH: initial.h, seen: maxHeightSeen, frames: frames.length, steps },
         });
       }
-
-      // 未推进保护：滚动位置没变且内容没变 → 不重复拼接
-      const sameContent = lastDigest && lastDigest.signature === digest.signature;
-      const notAdvanced = live.scrollTop === (lastDigest ? lastDigest.y : -1) && live.scrollLeft === (lastDigest ? lastDigest.x : -1);
-      if (sameContent && notAdvanced) {
-        sameCount += 1;
-        if (sameCount >= 2) {
-          incomplete = incomplete || { reason: "该区域无法继续推进（同一画面重复）", at: { x: live.scrollLeft, y: live.scrollTop } };
-          break;
-        }
-      } else sameCount = 0;
-      lastDigest = { signature: digest.signature, x: live.scrollLeft, y: live.scrollTop };
+      resetSweep();
+      const restart = await readAll();
+      live = restart;
+      contentW = restart.scrollWidth;
+      contentH = restart.scrollHeight;
+      lastContentH = contentH;
+      relayoutMidcapture = false;
+      continue; // 进入 attempt+1
     }
+    break;
   }
 
-  const contentWidth = info.scrollWidth;
-  const contentHeight = info.scrollHeight;
-  const coveredY = new Set(frames.map((f) => f.scrollTop));
-  const coveredX = new Set(frames.map((f) => f.scrollLeft));
-  const coveredHeight = frames.length
-    ? Math.max(...frames.map((f) => f.scrollTop + f.cssHeight))
-    : 0;
-  const coveredWidth = frames.length
-    ? Math.max(...frames.map((f) => f.scrollLeft + f.cssWidth))
-    : 0;
+  /* 重采后仍然重排 → 标记 relayout 并写诊断（不静默当作完整） */
+  const relayout = relayoutMidcapture || Math.abs(contentH - initial.h) > Math.max(1, (live && live.clientHeight) || 1);
+  if (relayout && diag) {
+    diag.degradation.push({
+      reason: "采集过程中内容高度大幅变化（虚拟列表/异步加载），已采帧坐标可能偏移",
+      detail: { initialH: initial.h, finalH: contentH, frames: frames.length },
+    });
+  }
 
-  if (!incomplete && (coveredHeight < contentHeight - 2 || coveredWidth < contentWidth - 2)) {
+  const xGaps = intervalGaps(coveredX, contentW);
+  const yGaps = intervalGaps(coveredY, contentH);
+  const coveredHeight = coveredY.reduce((m, [, e]) => Math.max(m, e), 0);
+  const coveredWidth = coveredX.reduce((m, [, e]) => Math.max(m, e), 0);
+  const bottomReached = Boolean(live && live.scrollTop >= live.maxTop - 0.5);
+
+  // 完整性：无缺口 + 到底 + 高度已稳定（最后一次读数与当前一致）
+  const complete =
+    stopReason === "complete" &&
+    xGaps.length === 0 &&
+    yGaps.length === 0 &&
+    bottomReached;
+
+  if (!complete && !incomplete) {
     incomplete = {
-      reason: "区域未完全覆盖（横向或纵向）",
+      reason: stopReason || "未达到完成条件",
+      gapsX: xGaps,
+      gapsY: yGaps,
       covered: { w: coveredWidth, h: coveredHeight },
-      content: { w: contentWidth, h: contentHeight },
+      content: { w: contentW, h: contentH },
+      bottomReached,
+      protection,
+    };
+  }
+
+  if (diag) {
+    diag.regionCompletion = {
+      index,
+      stopReason,
+      protection,
+      complete,
+      relayout,
+      initialContent: initial,
+      finalContent: { w: Math.round(contentW), h: Math.round(contentH) },
+      maxHeightSeen: Math.round(maxHeightSeen),
+      frames: frames.length,
+      covered: { w: Math.round(coveredWidth), h: Math.round(coveredHeight) },
+      gapsX: xGaps,
+      gapsY: yGaps,
+      bottomReached,
+      heightSamples: heightTimeline.length,
+      heightTimeline,
     };
   }
 
@@ -761,16 +954,18 @@ async function captureRegion2D(tabId, windowId, probe, index, state, diag) {
     frames,
     cssWidth: coveredWidth,
     cssHeight: coveredHeight,
-    contentWidth,
-    contentHeight,
-    scrollWidth: contentWidth,
-    scrollHeight: contentHeight,
-    rect: info.rect,
-    viewportRect: info.viewportRect,
-    steps: steps - 1,
-    xTargets: xTargets.length,
-    yTargets: yTargets.length,
+    contentWidth: contentW,
+    contentHeight: contentH,
+    rect: live.rect,
+    viewportRect: live.viewportRect,
+    steps,
+    xTargets: Math.max(1, Math.ceil(contentW / Math.max(1, live.visibleWidth))),
+    yTargets: Math.max(1, Math.ceil(contentH / Math.max(1, live.visibleHeight))),
     incomplete,
+    stopReason,
+    protection,
+    complete,
+    bottomReached,
   };
 }
 

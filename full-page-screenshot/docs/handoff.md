@@ -202,3 +202,16 @@ manifest.json             background.type = "module"，版本 3.0.0
   修复前 3 次 / 修复后 1 次。
 - 新增诊断脚本 `research/diagnostics/chatgpt-chrome-probe.js`：
   在真实页面 Console 执行，输出滚动容器链、输入区矩形变化、逐条规则判定（无敏感数据）。
+
+## v5.0.4（动态长页面采集完整性）
+
+- `captureRegion2D` 改为**动态覆盖驱动**：不再预计算 `maxTop/stepY/yTargets`；
+  每帧重读真实滚动位置与当前内容尺寸；覆盖用区间记录（可证明中间无缺口）；
+  从缺口推算下一个目标；页面长高自动延长。
+- 完成判定：到底 + 高度连续一致 + 无缺口；`MAX_STEPS`(400) 仅保护，触发即 `incomplete`。
+- 采集中检测到重排（高度/宽度明显变化）→ 记 `relayout` 并**整体重采一次**。
+- 删除死代码 `advanced = … ? true : true`。
+- 诊断新增 `regionCompletion`（初始/最终内容尺寸、每帧内容尺寸与滚动上限、高度时间线、
+  覆盖/缺口、帧数、stopReason、protection、bottomReached、relayout）。
+- 新增 `test/acceptance-dynamic.js`（7 种动态形态）与 `test/acceptance-dynamic-limit.js`
+  （>160 帧上限场景）。

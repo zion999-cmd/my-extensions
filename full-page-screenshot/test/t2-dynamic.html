@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T7 动态长页面（高度增长 / 延迟加载 / 虚拟列表）</title>
+<style>
+  * { box-sizing: border-box; }
+  html,body{margin:0;height:100%;overflow:hidden;font:16px/1.4 monospace}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column}
+  #bar{height:50px;background:#111;color:#fff;display:flex;align-items:center;padding:0 12px;flex:none;z-index:5}
+  #list{flex:1;overflow-y:auto;position:relative;min-height:0}
+  #spacer{position:relative}
+  .row{position:absolute;left:0;right:0;display:flex;align-items:center;padding-left:16px;font:700 24px monospace;border-bottom:1px solid #ddd}
+  .tail{height:120px;display:grid;place-items:center;background:#000;color:#fff;font:900 30px monospace}
+</style></head>
+<body><div id="app">
+  <div id="bar">DYNAMIC-MODE</div>
+  <div id="list"><div id="spacer"></div></div>
+</div>
+<script src="t2-dynamic.js"></script>
+</body></html>

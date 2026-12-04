@@ -1,0 +1,259 @@
+{
+  "at": "2026-12-04T18:41:56.258Z",
+  "total": 42,
+  "failed": 0,
+  "results": [
+    {
+      "mode": "grow",
+      "name": "采集完整（complete 且非 incomplete）",
+      "ok": true,
+      "detail": "complete"
+    },
+    {
+      "mode": "grow",
+      "name": "无纵向缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "mode": "grow",
+      "name": "真正到达底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "grow",
+      "name": "覆盖高度 = 内容高度",
+      "ok": true,
+      "detail": "12740/12740"
+    },
+    {
+      "mode": "grow",
+      "name": "END 标记在底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "grow",
+      "name": "全部 42 行都有内容",
+      "ok": true,
+      "detail": "42/42"
+    },
+    {
+      "mode": "late",
+      "name": "采集完整（complete 且非 incomplete）",
+      "ok": true,
+      "detail": "complete"
+    },
+    {
+      "mode": "late",
+      "name": "无纵向缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "mode": "late",
+      "name": "真正到达底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "late",
+      "name": "覆盖高度 = 内容高度",
+      "ok": true,
+      "detail": "8240/8240"
+    },
+    {
+      "mode": "late",
+      "name": "END 标记在底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "late",
+      "name": "全部 27 行都有内容",
+      "ok": true,
+      "detail": "27/27"
+    },
+    {
+      "mode": "resize",
+      "name": "采集完整（complete 且非 incomplete）",
+      "ok": true,
+      "detail": "complete"
+    },
+    {
+      "mode": "resize",
+      "name": "无纵向缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "mode": "resize",
+      "name": "真正到达底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "resize",
+      "name": "覆盖高度 = 内容高度",
+      "ok": true,
+      "detail": "7340/7340"
+    },
+    {
+      "mode": "resize",
+      "name": "END 标记在底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "resize",
+      "name": "全部 24 行都有内容",
+      "ok": true,
+      "detail": "24/24"
+    },
+    {
+      "mode": "virtual",
+      "name": "采集完整（complete 且非 incomplete）",
+      "ok": true,
+      "detail": "complete"
+    },
+    {
+      "mode": "virtual",
+      "name": "无纵向缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "mode": "virtual",
+      "name": "真正到达底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "virtual",
+      "name": "覆盖高度 = 内容高度",
+      "ok": true,
+      "detail": "20940/20940"
+    },
+    {
+      "mode": "virtual",
+      "name": "END 标记在底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "virtual",
+      "name": "全部 80 行都有内容",
+      "ok": true,
+      "detail": "80/80"
+    },
+    {
+      "mode": "jump",
+      "name": "采集完整（complete 且非 incomplete）",
+      "ok": true,
+      "detail": "complete"
+    },
+    {
+      "mode": "jump",
+      "name": "无纵向缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "mode": "jump",
+      "name": "真正到达底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "jump",
+      "name": "覆盖高度 = 内容高度",
+      "ok": true,
+      "detail": "7340/7340"
+    },
+    {
+      "mode": "jump",
+      "name": "END 标记在底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "jump",
+      "name": "全部 24 行都有内容",
+      "ok": true,
+      "detail": "24/24"
+    },
+    {
+      "mode": "long",
+      "name": "采集完整（complete 且非 incomplete）",
+      "ok": true,
+      "detail": "complete"
+    },
+    {
+      "mode": "long",
+      "name": "无纵向缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "mode": "long",
+      "name": "真正到达底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "long",
+      "name": "覆盖高度 = 内容高度",
+      "ok": true,
+      "detail": "90140/90140"
+    },
+    {
+      "mode": "long",
+      "name": "END 标记在底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "long",
+      "name": "全部 300 行都有内容",
+      "ok": true,
+      "detail": "300/300"
+    },
+    {
+      "mode": "combo",
+      "name": "采集完整（complete 且非 incomplete）",
+      "ok": true,
+      "detail": "complete"
+    },
+    {
+      "mode": "combo",
+      "name": "无纵向缺口",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "mode": "combo",
+      "name": "真正到达底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "combo",
+      "name": "覆盖高度 = 内容高度",
+      "ok": true,
+      "detail": "12740/12740"
+    },
+    {
+      "mode": "combo",
+      "name": "END 标记在底部",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "mode": "combo",
+      "name": "全部 42 行都有内容",
+      "ok": true,
+      "detail": "42/42"
+    }
+  ]
+}
