@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx99a7dbsea1y",
-  "startedAt": "2026-12-04T17:26:55.439Z",
-  "finishedAt": "2026-12-04T17:26:59.101Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9am77oylja3",
+  "startedAt": "2026-12-04T18:04:14.724Z",
+  "finishedAt": "2026-12-04T18:04:18.455Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1921080008,
+    "id": 284607969,
     "url": "http://localhost:8720/test/t2-static-sidebar.html",
     "title": "T5 静态侧栏 + 滚动正文"
   },
@@ -310,7 +310,7 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:26:58.949Z"
+      "at": "2026-12-04T18:04:18.271Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -320,7 +320,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:58.950Z"
+      "at": "2026-12-04T18:04:18.272Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -330,7 +330,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:58.950Z"
+      "at": "2026-12-04T18:04:18.272Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -340,7 +340,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:58.950Z"
+      "at": "2026-12-04T18:04:18.272Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -350,15 +350,15 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:58.950Z"
+      "at": "2026-12-04T18:04:18.272Z"
     }
   ],
   "errors": [],
   "timings": {
-    "probe": 309,
-    "capture2D": 1796405218949,
-    "compose": 152,
-    "total": 3662
+    "probe": 310,
+    "capture2D": 1796407458271,
+    "compose": 184,
+    "total": 3731
   },
   "reprobe": {
     "changed": false,

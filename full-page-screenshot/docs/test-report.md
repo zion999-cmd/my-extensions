@@ -378,3 +378,54 @@ ok=true  frames=2  ops=2  diffBytes=0  problems=0
 证据：`test/evidence/hotfix-fixed-chrome/`（6 个变体的 PNG + diag + result.json）。
 
 **真实 ChatGPT 仍需用户最终验收**：自动化覆盖的是同类布局机制，不能替代真实页面。
+
+---
+
+## 7. v5.0.3 回归修复：真实输入区域漏判（滚动容器内部）
+
+**现象**（用户真机，第二次）：ChatGPT 输入框仍在每个拼接区段重复出现。
+上一轮 30/30 的固定区域测试没能发现，因为 6 个变体的输入框都在**滚动容器外部**。
+
+**根因**（代码矛盾，已核实）：
+
+```js
+// v5.0.2 src/scroll-2d.js
+for (const region of regionNodes) {
+  if (region === node || region.contains(node)) return false;   // ← 把主区域后代全部排除
+}
+```
+
+上一轮为了修「左栏被误判成底栏」，我把滚动容器的**所有后代**都排除了；
+而 ChatGPT 的输入区恰恰**在滚动容器内部**（sticky/绝对定位在滚动视口底部），
+于是永远无法被识别 → 每帧都被采集 → 每段重复。
+
+**修复**：
+
+| 项 | 处理 |
+| --- | --- |
+| 过度排除 | 只排除「区域节点本身」与「**其它**区域的后代」；主区域的后代允许成为 chrome（新增护栏 0） |
+| 内容容器 | 排除可滚动节点及其包含可滚动后代的容器（替代原来的粗暴排除） |
+| 贴边规则 | 允许「位于主区域内部 + 中心落在上下 40%」（sticky/fixed 于滚动容器内） |
+| `moved` | 改用**实际** `scrollTop` 差值（计划位置可能被 clamp/snap 拦住） |
+| 异常 | `detectChrome` 失败写入诊断 `degradation`，不再静默 |
+| 候选上限 | 600 → 3000（长对话底部元素不被截断） |
+
+**新增回归 fixture**（`test/t2-chat-variants.html?mode=sticky-inside`）：
+输入框是**滚动容器内部的 sticky 元素**。修复前实测出现 **3 次**、`chrome.bottom = null`；
+修复后 **1 次**，`bottom = 84px @ y=686`、画布独立预留 84px。
+
+**测试结果**：
+
+| 套件 | 结果 |
+| --- | --- |
+| 固定区域回归（7 变体 × 5 断言） | **35/35** |
+| 阶段一 | 32/32 |
+| 阶段二 | 39/39 |
+| 功能回归 | 5/5 |
+
+证据：`test/evidence/hotfix-fixed-chrome/`（含 `sticky-inside.png` 与 diag）。
+
+**真实 ChatGPT 仍未由本环境验收**：自动化覆盖的是同类布局机制。
+若真实页面仍有重复，请运行
+`research/diagnostics/chatgpt-chrome-probe.js`（DevTools Console 粘贴执行，只读可逆、
+不含聊天正文/Token），把输出 JSON 贴回，即可定位是「未识别」还是「识别了但合成位置不对」。

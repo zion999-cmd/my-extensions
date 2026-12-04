@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "整页截屏",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "description": "整页截屏：文档走 CDP 原生整页，内部滚动容器走二维真实滚动（横向/纵向/组合），固定元素各一次，原生像素密度。",
   "action": {
     "default_title": "整页截屏",

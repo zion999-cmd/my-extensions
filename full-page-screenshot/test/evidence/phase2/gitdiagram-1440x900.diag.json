@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx9995edi1mbg",
-  "startedAt": "2026-12-04T17:26:06.229Z",
-  "finishedAt": "2026-12-04T17:26:08.403Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9al650gk3jm",
+  "startedAt": "2026-12-04T18:03:26.676Z",
+  "finishedAt": "2026-12-04T18:03:28.564Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1147402932,
+    "id": 1064657597,
     "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
     "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
   },
@@ -83,7 +83,7 @@
         "w": 1440,
         "h": 3542
       },
-      "ms": 272
+      "ms": 287
     }
   ],
   "composition": {
@@ -97,7 +97,7 @@
   "output": {
     "width": 1440,
     "height": 3542,
-    "bytes": 412215,
+    "bytes": 412014,
     "mime": "image/png"
   },
   "coverage": {
@@ -109,11 +109,11 @@
   "degradation": [],
   "errors": [],
   "timings": {
-    "probe": 642,
-    "stabilize": 656,
-    "captureSingle": 272,
-    "compose": 25,
-    "total": 2174
+    "probe": 334,
+    "stabilize": 659,
+    "captureSingle": 287,
+    "compose": 26,
+    "total": 1887
   },
   "reprobe": {
     "changed": false,
@@ -130,38 +130,38 @@
   "stability": {
     "stable": true,
     "samples": 5,
-    "ms": 656,
+    "ms": 658,
     "timeline": [
       {
-        "t": 1796405166876,
+        "t": 1796407407015,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405167038,
+        "t": 1796407407178,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405167202,
+        "t": 1796407407342,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405167367,
+        "t": 1796407407507,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405167531,
+        "t": 1796407407673,
         "h": 3542,
         "w": 1440,
         "pending": 0,

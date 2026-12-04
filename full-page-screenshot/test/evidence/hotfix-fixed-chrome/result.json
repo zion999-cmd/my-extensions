@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-04T17:25:29.378Z",
-  "total": 30,
+  "at": "2026-12-04T18:02:57.493Z",
+  "total": 35,
   "failed": 0,
   "results": [
     {
@@ -150,6 +150,31 @@
     },
     {
       "name": "gap: 页面已恢复",
+      "ok": true,
+      "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
+    },
+    {
+      "name": "sticky-inside: 输入框恰好出现 1 次",
+      "ok": true,
+      "detail": "1 段 · 画布 1000×2900"
+    },
+    {
+      "name": "sticky-inside: 检测到 chrome 并预留底部空间",
+      "ok": true,
+      "detail": "top=有 bottom=84px 预留=84"
+    },
+    {
+      "name": "sticky-inside: 正文覆盖完整",
+      "ok": true,
+      "detail": "2764/2764"
+    },
+    {
+      "name": "sticky-inside: 输入框上方仍是正文区",
+      "ok": true,
+      "detail": "[247,247,248]"
+    },
+    {
+      "name": "sticky-inside: 页面已恢复",
       "ok": true,
       "detail": "{\"chrome\":0,\"hidden\":0,\"style\":0,\"scrollTop\":0,\"listTop\":0}"
     }

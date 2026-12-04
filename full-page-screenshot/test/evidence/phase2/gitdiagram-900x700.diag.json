@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx998pwemyqnd",
-  "startedAt": "2026-12-04T17:25:46.142Z",
-  "finishedAt": "2026-12-04T17:25:47.931Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9aku11575cf",
+  "startedAt": "2026-12-04T18:03:10.981Z",
+  "finishedAt": "2026-12-04T18:03:12.812Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1093834515,
+    "id": 1023719516,
     "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
     "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
   },
@@ -83,7 +83,7 @@
         "w": 900,
         "h": 2916
       },
-      "ms": 198
+      "ms": 211
     }
   ],
   "composition": {
@@ -109,11 +109,11 @@
   "degradation": [],
   "errors": [],
   "timings": {
-    "probe": 335,
-    "stabilize": 658,
-    "captureSingle": 198,
-    "compose": 20,
-    "total": 1788
+    "probe": 346,
+    "stabilize": 662,
+    "captureSingle": 211,
+    "compose": 25,
+    "total": 1830
   },
   "reprobe": {
     "changed": false,
@@ -130,38 +130,38 @@
   "stability": {
     "stable": true,
     "samples": 5,
-    "ms": 658,
+    "ms": 662,
     "timeline": [
       {
-        "t": 1796405146483,
+        "t": 1796407391336,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405146648,
+        "t": 1796407391501,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405146810,
+        "t": 1796407391667,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405146976,
+        "t": 1796407391833,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405147140,
+        "t": 1796407391997,
         "h": 2916,
         "w": 900,
         "pending": 0,

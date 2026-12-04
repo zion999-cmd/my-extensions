@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx99c7alilchn",
-  "startedAt": "2026-12-04T17:28:28.653Z",
-  "finishedAt": "2026-12-04T17:28:30.974Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9ao3uo3o654",
+  "startedAt": "2026-12-04T18:05:43.681Z",
+  "finishedAt": "2026-12-04T18:05:46.602Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 98911473,
+    "id": 1441205557,
     "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
     "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
   },
@@ -97,7 +97,7 @@
   "output": {
     "width": 2880,
     "height": 7084,
-    "bytes": 1075125,
+    "bytes": 1075140,
     "mime": "image/png"
   },
   "coverage": {
@@ -109,11 +109,11 @@
   "degradation": [],
   "errors": [],
   "timings": {
-    "probe": 343,
-    "stabilize": 655,
+    "probe": 949,
+    "stabilize": 656,
     "captureSingle": 682,
-    "compose": 57,
-    "total": 2320
+    "compose": 53,
+    "total": 2921
   },
   "reprobe": {
     "changed": false,
@@ -130,38 +130,38 @@
   "stability": {
     "stable": true,
     "samples": 5,
-    "ms": 654,
+    "ms": 655,
     "timeline": [
       {
-        "t": 1796405309004,
+        "t": 1796407544636,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405309169,
+        "t": 1796407544800,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405309331,
+        "t": 1796407544963,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405309492,
+        "t": 1796407545126,
         "h": 3542,
         "w": 1440,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405309657,
+        "t": 1796407545290,
         "h": 3542,
         "w": 1440,
         "pending": 0,

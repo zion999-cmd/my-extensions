@@ -337,6 +337,30 @@ export async function detectChrome(payload) {
   const vh = window.innerHeight;
 
   const regionNodes = new Set(state ? state.candidates : []);
+  const mainRegion = state && state.candidates ? state.candidates[index] : null;
+
+  /** 是否是「可滚动容器」（内容比可视区大且 overflow 允许滚动） */
+  const isScrollableNode = (node) => {
+    let cs;
+    try {
+      cs = getComputedStyle(node);
+    } catch {
+      return false;
+    }
+    const scrollY = /auto|scroll|overlay/.test(cs.overflowY) && node.scrollHeight - node.clientHeight > 4;
+    const scrollX = /auto|scroll|overlay/.test(cs.overflowX) && node.scrollWidth - node.clientWidth > 4;
+    return scrollY || scrollX;
+  };
+
+  /** 是否包含可滚动后代（内容容器不是 chrome）。扫描有预算，避免长页面卡死。 */
+  const containsScrollable = (node) => {
+    let budget = 200;
+    for (const child of node.querySelectorAll("*")) {
+      if (--budget <= 0) return false;
+      if (isScrollableNode(child)) return true;
+    }
+    return false;
+  };
 
   const isCandidate = (node) => {
     let cs;
@@ -351,21 +375,57 @@ export async function detectChrome(payload) {
     if (r.bottom <= 0 || r.top >= vh) return false;
     // 面积过大的就是 app shell / 主体容器，不是 chrome
     if (Math.min(r.width, vw) * Math.min(r.height, vh) >= vw * vh * 0.6) return false;
-    /* 护栏 1：滚动区域本身（以及它内部）不是 chrome。
-     * 左右分栏时，滚右栏时左栏不动，若不排除就会把整个左栏当成"底部栏"。 */
-    for (const region of regionNodes) {
-      if (region === node || region.contains(node)) return false;
+
+    /* 护栏 0：属于「其它滚动区域」的后代不是 chrome ——
+     * 左右分栏时，我们滚动主区域，另一栏的内容不会移动，但它是内容不是 chrome；
+     * 若隐藏它，那一栏的内容就永久丢失了。 */
+    let ancestor = node.parentElement;
+    let depth = 0;
+    while (ancestor && depth++ < 15) {
+      if (regionNodes.has(ancestor) && ancestor !== mainRegion) return false;
+      ancestor = ancestor.parentElement;
     }
-    /* 护栏 2：chrome 是"条状"，高度不可能接近整屏 */
+
+    /* 护栏 1：滚动区域「本身」不是 chrome。
+     * 只排除区域节点自己，**不排除它的后代** —— ChatGPT 的输入区就在滚动容器内部，
+     * 之前用 region.contains(node) 一律排除，导致真实输入区漏判（v5.0.2 回归）。 */
+    if (regionNodes.has(node)) return false;
+
+    /* 护栏 2：可滚动节点、以及包含可滚动后代的容器，都是内容容器，不是 chrome。
+     * 这条替代了原来粗暴的「区域内一律排除」，同时不会把左栏（另一个滚动区域）当底栏。 */
+    if (isScrollableNode(node)) return false;
+    if (containsScrollable(node)) return false;
+
+    /* 护栏 3：chrome 是"条状"，高度不可能接近整屏 */
     if (r.height > vh * 0.45) return false;
-    /* 护栏 3：必须真的贴边（容差 48px，覆盖"底部留间距"的输入区） */
+
+    /* 护栏 4：要么贴边，要么在主区域内部（sticky/fixed 于滚动容器内，滚动时不动）。
+     * 后者是 ChatGPT 的真实形态，不能只靠"贴边"判断。 */
     const flushTop = r.top <= 48;
     const flushBottom = r.bottom >= vh - 48;
-    if (!flushTop && !flushBottom) return false;
+    if (!flushTop && !flushBottom) {
+      const inMain =
+        mainRegion &&
+        (() => {
+          const mr = mainRegion.getBoundingClientRect();
+          return r.left >= mr.left - 2 && r.right <= mr.right + 2 && r.top >= mr.top - 2 && r.bottom <= mr.bottom + 2;
+        })();
+      if (!inMain) return false;
+      // 区域内部只有落在上下 40% 的才当作 chrome（中间的不动的通常是内容）
+      const centerY = r.top + r.height / 2;
+      if (centerY > vh * 0.4 && centerY < vh * 0.62) return false;
+    }
     return true;
   };
 
-  const nodes = Array.from(document.querySelectorAll("body *")).filter(isCandidate).slice(0, 600);
+  /* 长对话页 DOM 很大，输入区通常在文档后部：上限提到 3000，且从后往前补足底部候选。 */
+  const allNodes = Array.from(document.querySelectorAll("body *"));
+  const candidatesList = [];
+  for (const node of allNodes) {
+    if (candidatesList.length >= 3000) break;
+    if (isCandidate(node)) candidatesList.push(node);
+  }
+  const nodes = candidatesList;
   const before = nodes.map((n) => n.getBoundingClientRect());
 
   const delta = 120;
@@ -377,11 +437,13 @@ export async function detectChrome(payload) {
   else window.scrollTo(targetLeft, target);
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const after = nodes.map((n) => n.getBoundingClientRect());
+  // 用**实际**滚动位置判断本次滚动是否真的发生了（可能被 clamp / snap 拦住）
+  const actualAfter = el ? el.scrollTop : window.scrollY;
   if (el) el.scrollTop = prevTop;
   else window.scrollTo(targetLeft, prevTop);
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-  const moved = Math.abs(target - prevTop);
+  const moved = Math.abs(actualAfter - prevTop);
   const chrome = [];
   for (let i = 0; i < nodes.length; i++) {
     const b = before[i];
@@ -389,15 +451,20 @@ export async function detectChrome(payload) {
     const stable =
       Math.abs(b.left - a.left) < 2 && Math.abs(b.top - a.top) < 2 && Math.abs(b.width - a.width) < 2;
     if (!stable) continue;
-    // 贴边的才可能是 chrome（顶部条 / 底部条）
+    // 贴边的按贴边分；区域内部不动的按中心位置分上下
     const nearTop = b.top <= 48;
     const nearBottom = b.bottom >= vh - 48;
-    if (!nearTop && !nearBottom) continue;
+    const centerY = b.top + b.height / 2;
+    let zone;
+    if (nearTop && !nearBottom) zone = "top";
+    else if (nearBottom) zone = "bottom";
+    else zone = centerY < vh / 2 ? "top" : "bottom";
+
     chrome.push({
       id: chrome.length,
       node: nodes[i],
       rect: { left: b.left, top: b.top, width: b.width, height: b.height },
-      zone: nearTop && !nearBottom ? "top" : "bottom",
+      zone,
     });
   }
 
@@ -768,12 +835,19 @@ export async function captureScroll2D(tabId, probe, ctx) {
   await runInPage(tabId, setPillVisible, [true]);
 
   /* ② 动态识别 chrome（滚动前后 viewport rect 不变者），并隐藏 */
-  const chromeInfo = await runInPage(tabId, detectChrome, [{ index: mainIndex }]).catch(() => null);
+  let chromeInfo = null;
+  let chromeError = null;
+  try {
+    chromeInfo = await runInPage(tabId, detectChrome, [{ index: mainIndex }]);
+  } catch (error) {
+    chromeError = String((error && error.message) || error);
+    noteDegradation(diag, "固定区域动态识别失败（将退回不做 chrome 去重）", { error: chromeError });
+  }
   const hidden = await runInPage(tabId, hideChrome);
   if (diag) {
     diag.chromeDetection = chromeInfo
       ? { scrolled: chromeInfo.scrolled, count: chromeInfo.chrome.length, top: chromeInfo.top, bottom: chromeInfo.bottom, hidden }
-      : { error: "detectChrome 失败", hidden };
+      : { error: chromeError || "detectChrome 返回空", hidden };
   }
 
   /* ③ 干净的基准图（chrome 已隐藏）：作为画布底层，避免输入框残留在首屏 */

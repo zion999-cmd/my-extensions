@@ -190,3 +190,15 @@ manifest.json             background.type = "module"，版本 3.0.0
 - 画布高度 = 正文下沿 + 独立预留的底部 chrome 高度（不覆盖最后一段正文）。
 - 新增 `snapshotScrolls2D()/restoreScrolls2D()`：所有区域滚动位置 + chrome 标记全量还原。
 - 永久回归用例：`test/acceptance-fixed-chrome.js`（6 种固定输入区变体，30 条断言）。
+
+## v5.0.3（真实输入区域漏判修复）
+
+- 根因：v5.0.2 用 `region.contains(node)` 排除了主滚动容器的全部后代，而 ChatGPT 输入区
+  在滚动容器内部 → 永远不被识别 → 每段重复。
+- 修复：新增护栏 0（只排除**其它**区域的后代）；只排除区域节点本身；
+  排除可滚动容器；允许「主区域内 + 中心在上/下 40%」；`moved` 用实际 scrollTop；
+  识别异常写入诊断；候选上限 600→3000。
+- 新增 fixture `t2-chat-variants.html?mode=sticky-inside`（滚动容器内部 sticky 输入框），
+  修复前 3 次 / 修复后 1 次。
+- 新增诊断脚本 `research/diagnostics/chatgpt-chrome-probe.js`：
+  在真实页面 Console 执行，输出滚动容器链、输入区矩形变化、逐条规则判定（无敏感数据）。

@@ -11,6 +11,7 @@
   .inputbar{height:84px;display:flex;align-items:center;justify-content:center;font:700 18px monospace;flex:none;background:rgb(0,200,220)}
   .inputbar.fixed{position:fixed;left:0;right:0;bottom:0;z-index:9}
   .inputbar.sticky{position:sticky;bottom:0}
+  #list > .inputbar{margin:8px 0 0}
   .inputbar.absolute{position:absolute;left:0;right:0;bottom:0;z-index:9}
   .spacer{height:28px;flex:none}
 </style></head>
@@ -47,6 +48,16 @@
   let html = "";
   for (let i = 0; i < 14; i++) html += `<div class="msg">MSG-${String(i).padStart(2,"0")}</div>`;
   list.innerHTML = html;
+
+  /* 关键变体：输入框是**滚动容器内部**的 sticky 元素（ChatGPT 的真实形态之一）。
+   * 必须在消息渲染之后再移动，否则会被 innerHTML 清掉。 */
+  if (mode === "sticky-inside") {
+    input.classList.add("sticky");
+    input.style.position = "sticky";
+    input.style.bottom = "0px";
+    input.style.marginTop = "8px";
+    list.appendChild(input);
+  }
   window.__t6b = { mode, msgs: 14 };
 })();
 </script></body></html>

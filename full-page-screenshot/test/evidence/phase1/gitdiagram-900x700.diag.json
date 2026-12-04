@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx99bk554lxdm",
-  "startedAt": "2026-12-04T17:27:58.649Z",
-  "finishedAt": "2026-12-04T17:28:00.525Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9anixqbndft",
+  "startedAt": "2026-12-04T18:05:16.574Z",
+  "finishedAt": "2026-12-04T18:05:18.523Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 536905203,
+    "id": 1205495726,
     "url": "https://gitdiagram.com/zion999-cmd/forge-pulse",
     "title": "forge-pulse architecture diagram (zion999-cmd/forge-pulse)"
   },
@@ -83,7 +83,7 @@
         "w": 900,
         "h": 2916
       },
-      "ms": 262
+      "ms": 200
     }
   ],
   "composition": {
@@ -109,11 +109,11 @@
   "degradation": [],
   "errors": [],
   "timings": {
-    "probe": 341,
-    "stabilize": 660,
-    "captureSingle": 262,
-    "compose": 30,
-    "total": 1876
+    "probe": 489,
+    "stabilize": 659,
+    "captureSingle": 200,
+    "compose": 20,
+    "total": 1948
   },
   "reprobe": {
     "changed": false,
@@ -130,38 +130,38 @@
   "stability": {
     "stable": true,
     "samples": 5,
-    "ms": 660,
+    "ms": 659,
     "timeline": [
       {
-        "t": 1796405278996,
+        "t": 1796407517069,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405279162,
+        "t": 1796407517234,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405279326,
+        "t": 1796407517398,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405279491,
+        "t": 1796407517562,
         "h": 2916,
         "w": 900,
         "pending": 0,
         "fonts": true
       },
       {
-        "t": 1796405279655,
+        "t": 1796407517727,
         "h": 2916,
         "w": 900,
         "pending": 0,

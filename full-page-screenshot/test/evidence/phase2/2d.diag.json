@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx999u465o99l",
-  "startedAt": "2026-12-04T17:26:38.262Z",
-  "finishedAt": "2026-12-04T17:26:45.071Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9altzt2se5r",
+  "startedAt": "2026-12-04T18:03:57.594Z",
+  "finishedAt": "2026-12-04T18:04:04.385Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 69472030,
+    "id": 891138950,
     "url": "http://localhost:8720/test/t2-2d.html",
     "title": "T3 二维滚动"
   },
@@ -556,7 +556,7 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:26:44.883Z"
+      "at": "2026-12-04T18:04:04.205Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -566,7 +566,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -576,7 +576,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -586,7 +586,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -596,7 +596,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -606,7 +606,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -616,7 +616,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -626,7 +626,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -636,7 +636,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -646,7 +646,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -656,7 +656,7 @@
         "measuredY": 1,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -666,15 +666,15 @@
         "measuredY": 13.636,
         "expected": 1
       },
-      "at": "2026-12-04T17:26:44.885Z"
+      "at": "2026-12-04T18:04:04.206Z"
     }
   ],
   "errors": [],
   "timings": {
     "probe": 309,
-    "capture2D": 1796405204883,
-    "compose": 188,
-    "total": 6809
+    "capture2D": 1796407444205,
+    "compose": 180,
+    "total": 6791
   },
   "reprobe": {
     "changed": false,

@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx99ah8xgni2g",
-  "startedAt": "2026-12-04T17:27:08.241Z",
-  "finishedAt": "2026-12-04T17:27:19.040Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9amhosgu0se",
+  "startedAt": "2026-12-04T18:04:28.300Z",
+  "finishedAt": "2026-12-04T18:04:39.202Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1720508003,
+    "id": 1533637170,
     "url": "http://localhost:8720/test/t04-virtual.html",
     "title": "T04 虚拟列表（节点数/字符数相同，内容不同）"
   },
@@ -774,7 +774,7 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:27:18.616Z"
+      "at": "2026-12-04T18:04:38.687Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -784,15 +784,15 @@
         "measuredY": 11.667,
         "expected": 1
       },
-      "at": "2026-12-04T17:27:18.618Z"
+      "at": "2026-12-04T18:04:38.689Z"
     }
   ],
   "errors": [],
   "timings": {
-    "probe": 311,
-    "capture2D": 1796405238616,
-    "compose": 424,
-    "total": 10798
+    "probe": 309,
+    "capture2D": 1796407478687,
+    "compose": 515,
+    "total": 10901
   },
   "reprobe": {
     "changed": false,

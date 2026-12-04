@@ -1,11 +1,11 @@
 {
-  "sessionId": "smx99ac1cr1t87",
-  "startedAt": "2026-12-04T17:27:01.488Z",
-  "finishedAt": "2026-12-04T17:27:05.819Z",
-  "extensionVersion": "5.0.1",
+  "sessionId": "smx9amcg0jx44c",
+  "startedAt": "2026-12-04T18:04:21.504Z",
+  "finishedAt": "2026-12-04T18:04:25.798Z",
+  "extensionVersion": "5.0.2",
   "chromeVersion": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
   "tab": {
-    "id": 1136516074,
+    "id": 226607693,
     "url": "http://localhost:8720/test/t2-chat.html",
     "title": "T6 聊天布局（固定输入框）"
   },
@@ -394,7 +394,7 @@
       "detail": {
         "engine": "region"
       },
-      "at": "2026-12-04T17:27:05.633Z"
+      "at": "2026-12-04T18:04:25.620Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -404,7 +404,7 @@
         "measuredY": 14.286,
         "expected": 1
       },
-      "at": "2026-12-04T17:27:05.634Z"
+      "at": "2026-12-04T18:04:25.621Z"
     },
     {
       "reason": "位图与 CSS 尺寸比例不一致",
@@ -414,15 +414,15 @@
         "measuredY": 9.091,
         "expected": 1
       },
-      "at": "2026-12-04T17:27:05.634Z"
+      "at": "2026-12-04T18:04:25.621Z"
     }
   ],
   "errors": [],
   "timings": {
     "probe": 310,
-    "capture2D": 1796405225633,
-    "compose": 186,
-    "total": 4331
+    "capture2D": 1796407465620,
+    "compose": 178,
+    "total": 4294
   },
   "reprobe": {
     "changed": false,

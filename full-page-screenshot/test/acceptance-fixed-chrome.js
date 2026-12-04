@@ -4,7 +4,7 @@ const puppeteer = require("puppeteer-core");
 const { PNG } = require("pngjs");
 const SRC = process.env.FPS_SRC || path.resolve(__dirname, "..");
 const TEST_EXT = "/tmp/fps-chatfix";
-const CHROME = process.env.CHROME_PATH || `${process.env.HOME}/.cache/puppeteer/chrome/mac-148.0.7778.97/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
+const CHROME = `${process.env.HOME}/.cache/puppeteer/chrome/mac-148.0.7778.97/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
 const OUT = path.join(SRC, "test/evidence/hotfix-fixed-chrome");
 const PORT = 8750;
 
@@ -34,7 +34,7 @@ const rec = (name, ok, detail="") => { results.push({name, ok, detail}); console
   const wt = await browser.waitForTarget((t) => t.type() === "service_worker", { timeout: 25000 });
   const worker = await wt.worker();
 
-  for (const mode of ["flex", "fixed", "sticky", "absolute", "nested", "gap"]) {
+  for (const mode of ["flex", "fixed", "sticky", "absolute", "nested", "gap", "sticky-inside"]) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1000, height: 780 });
     await page.goto(`http://localhost:${PORT}/test/t2-chat-variants.html?mode=${mode}`, { waitUntil: "load" });
